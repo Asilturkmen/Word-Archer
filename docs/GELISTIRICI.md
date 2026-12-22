@@ -1,6 +1,8 @@
 # 🛠️ Word Archer: Geliştirici Rehberi
 
 > Oyunu tanıtan sade anlatım ana [README](../README.md) dosyasında. Bu sayfa kurulum, yayına alma ve kod yapısı içindir.
+>
+> **Canlı sürüm:** [wordarcher.vercel.app](https://wordarcher.vercel.app) · **Yapımcı:** [Asil Türkmen](https://asilturkmen.com)
 
 ![Word Archer](../public/og.jpg)
 
@@ -92,7 +94,9 @@ Yardım ekranındaki portreler bu sahneden çekilir: `py -3 tools/dev/portraits.
 
 ## Yayına alma
 
-`npm run build` sonrasında `dist/` klasörü tamamen statiktir; herhangi bir statik barındırıcıda çalışır. `base: './'` kullanıldığı için alt dizinde de sorunsuz açılır.
+Canlı sürüm Vercel'de. Proje bu depoya bağlı: `main`'e giden her push yayına çıkar, öbür dallar önizleme alır.
+
+Başka bir yere kurmak istersen: `npm run build` sonrasında `dist/` klasörü tamamen statiktir; herhangi bir statik barındırıcıda çalışır. `base: './'` kullanıldığı için alt dizinde de sorunsuz açılır.
 
 | Seçenek | Adımlar |
 |---|---|
@@ -100,7 +104,7 @@ Yardım ekranındaki portreler bu sahneden çekilir: `py -3 tools/dev/portraits.
 | **Vercel** | Repo'yu içe aktar. `vercel.json` hazır, ek ayar gerekmez. |
 | **GitHub Pages** | Repo → Settings → Pages → Source: **GitHub Actions**. Sonra `main`'e her push'ta [`deploy-pages.yml`](../.github/workflows/deploy-pages.yml) siteyi yayınlar. |
 
-> **Paylaşım görseli:** `index.html` içindeki `og:image` değerini tam adresle değiştir (ör. `https://alanadin.com/og.jpg`). Çoğu platform göreli yolu kabul etmez.
+> **Alan adı değişirse** `index.html` içindeki `https://wordarcher.vercel.app` adreslerini güncelle. Paylaşım görseli ve arama motoru bilgisi bunları kullanır, çoğu platform göreli yolu kabul etmez.
 
 ## Opsiyonel: Global sıralama (Supabase)
 

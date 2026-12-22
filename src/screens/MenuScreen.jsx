@@ -5,7 +5,7 @@ import { todayKey } from '../lib/rng.js'
 import { useTyping } from '../lib/useTyping.js'
 import { sfx } from '../lib/audio.js'
 import Icon from '../components/Icon.jsx'
-import { useApp, IconButton, Segmented, WordButton, nf } from '../components/ui.jsx'
+import { useApp, Credit, IconButton, Segmented, WordButton, nf } from '../components/ui.jsx'
 
 const MODES = ['classic', 'survival', 'daily', 'zen']
 const LINKS = ['board', 'stats', 'settings', 'help']
@@ -47,7 +47,7 @@ export default function MenuScreen({ onPlay, onOpen }) {
         const j = all.indexOf(settings[key]) + (e.key === 'ArrowRight' ? 1 : -1)
         e.preventDefault()
         if (mode !== 'daily' && all[j]) { sfx.ui(j); updateSettings({ [key]: all[j] }) }
-      } else if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); launch(mode) }
+      } else if (e.key === 'Enter' && !e.target.closest?.('button, a')) { e.preventDefault(); launch(mode) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -90,6 +90,7 @@ export default function MenuScreen({ onPlay, onOpen }) {
         <IconButton className="lang" label={t('switchLang')} onClick={() => updateSettings({ lang: settings.lang === 'tr' ? 'en' : 'tr' })}><span lang={settings.lang === 'tr' ? 'en' : 'tr'}>{settings.lang === 'tr' ? 'EN' : 'TR'}</span></IconButton>
         <IconButton icon={settings.muted ? 'mute' : 'sound'} label={settings.muted ? t('unmute') : t('mute')} onClick={() => updateSettings({ muted: !settings.muted })} />
       </div>
+      <Credit t={t} />
     </main>
   )
 }

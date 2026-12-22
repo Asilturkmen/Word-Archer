@@ -1,6 +1,8 @@
 {
   "name": "word-archer",
   "private": true,
+  "author": "Asil Türkmen (https://asilturkmen.com)",
+  "homepage": "https://wordarcher.vercel.app",
   "version": "3.0.0",
   "type": "module",
   "scripts": {

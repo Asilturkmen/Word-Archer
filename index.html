@@ -5,19 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Word Archer</title>
   <meta name="description" content="A 3D typing game in the browser. Every letter draws the bow, the last one lets the arrow go. Hold off creatures of Anatolian legend with your keyboard. English and Turkish." />
+  <meta name="author" content="Asil Türkmen" />
+  <link rel="author" href="https://asilturkmen.com" />
   <meta name="theme-color" content="#1b3b8b" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Word Archer" />
   <meta property="og:description" content="Every letter draws the bow. The last one lets the arrow go." />
-  <meta property="og:image" content="og.jpg" />
+  <meta property="og:url" content="https://wordarcher.vercel.app/" />
+  <meta property="og:image" content="https://wordarcher.vercel.app/og.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-  <style>html { background: #1b3b8b; }</style>
+  <style>html { background: #1b3b8b; } noscript { color: #fff8ea; font-family: sans-serif; } noscript a { color: inherit; }</style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Word Archer",
+    "url": "https://wordarcher.vercel.app/",
+    "image": "https://wordarcher.vercel.app/og.jpg",
+    "description": "A 3D typing game in the browser. Every letter draws the bow, the last one lets the arrow go.",
+    "genre": "Typing game",
+    "playMode": "SinglePlayer",
+    "gamePlatform": "Web browser",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Any",
+    "inLanguage": ["tr", "en"],
+    "author": { "@type": "Person", "name": "Asil Türkmen", "url": "https://asilturkmen.com" }
+  }
+  </script>
 </head>
 <body>
   <div id="root"></div>
-  <noscript>Word Archer needs JavaScript to run.</noscript>
+  <noscript>Word Archer needs JavaScript to run. Made by <a href="https://asilturkmen.com">Asil Türkmen</a>.</noscript>
   <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
