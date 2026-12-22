@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Stage from './components/Stage.jsx'
-import { AppCtx, Button, Toasts } from './components/ui.jsx'
+import { AppCtx, Button, Credit, Toasts } from './components/ui.jsx'
 import MenuScreen from './screens/MenuScreen.jsx'
 import GameScreen from './screens/GameScreen.jsx'
 import ResultsScreen from './screens/ResultsScreen.jsx'
@@ -173,6 +173,7 @@ function Loader({ t, progress, fail }) {
       {fail ? (
         <div className="l-text"><h1>{t(fail === 'webgl' ? 'noWebgl' : 'loadError')}</h1>{fail === 'webgl' && <p>{t('noWebglHint')}</p>}<Button kind="light" onClick={() => window.location.reload()}>{t('retry')}</Button></div>
       ) : <p className="l-text" aria-label={`${t('loading')}, ${Math.round(progress * 100)}%`}>{t('loading')}</p>}
+      <Credit t={t} />
     </div>
   )
 }

@@ -124,6 +124,11 @@ export function Panel({ title, sub, onClose, children, className = '', side, foo
   )
 }
 
+// Yapımcı imzası: menüde ve yükleme ekranında aynı yerde durur (3B sahne açılmasa da görünür)
+export const Credit = ({ t }) => (
+  <a className="credit" href="https://asilturkmen.com" target="_blank" rel="noopener"><span>{t('madeBy')}</span> <b>asilturkmen.com</b></a>
+)
+
 export function Toasts({ items }) {
   return (
     <div className="toasts" role="status" aria-live="polite">

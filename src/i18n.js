@@ -3,6 +3,7 @@ export const STR = {
   tr: {
     titleSuffix: 'Yazarak oynanan okçuluk oyunu',
     tag1: 'Her harf yayı gerer.', tag2: 'Son harf oku bırakır.',
+    madeBy: 'Asil Türkmen tarafından yapıldı',
     loading: 'Vadi hazırlanıyor', loadError: 'Sahne yüklenemedi. Bağlantını denetleyip yeniden dene.', retry: 'Yeniden dene',
     noWebgl: 'Tarayıcın 3B sahneyi açamadı.', noWebglHint: 'Donanım hızlandırmayı aç ya da güncel bir Chrome, Edge, Firefox veya Safari ile dene.',
     back: 'Geri', close: 'Kapat', cancel: 'Vazgeç', done: 'Tamam',
@@ -107,6 +108,7 @@ export const STR = {
   en: {
     titleSuffix: 'The archery game you play by typing',
     tag1: 'Every letter draws the bow.', tag2: 'The last one lets go.',
+    madeBy: 'Made by Asil Türkmen',
     loading: 'Setting up the valley', loadError: 'The scene could not load. Check your connection and try again.', retry: 'Try again',
     noWebgl: 'Your browser could not open the 3D scene.', noWebglHint: 'Turn on hardware acceleration, or try a current Chrome, Edge, Firefox or Safari.',
     back: 'Back', close: 'Close', cancel: 'Cancel', done: 'Done',

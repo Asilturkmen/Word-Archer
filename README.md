@@ -7,13 +7,13 @@
 Peribacalarının arasındaki patikadan yaratıklar geliyor.
 Üstlerindeki kelimeyi yaz, okçun oku göndersin.
 
-<img src="docs/images/oynanis.webp" alt="Word Archer oynanış: okçu kelimeler yazıldıkça Tepegöz'e ok atıyor" width="720" />
+### [▶ Hemen oyna: wordarcher.vercel.app](https://wordarcher.vercel.app)
 
-<!-- Oyun yayına alındığında bu satırı aç ve adresi yaz:
-### [▶ Hemen oyna](https://ornek-adres.com)
--->
+<a href="https://wordarcher.vercel.app"><img src="docs/images/oynanis.webp" alt="Word Archer oynanış: okçu kelimeler yazıldıkça Tepegöz'e ok atıyor" width="720" /></a>
 
 *Tarayıcıda çalışır · Kurulum gerekmez · Türkçe ve İngilizce*
+
+**[Asil Türkmen](https://asilturkmen.com)** tarafından yapıldı
 
 </div>
 
@@ -141,7 +141,7 @@ Türkçede `ı, ğ, ş, ç, ö, ü` olduğu gibi yazılır. Klavyende bu harfler
 | Harfler | Kelimeyi yazar. Menüde yazdığın yere gider |
 | <kbd>Enter</kbd> | Sadak doluysa ok yağdırır |
 | <kbd>⌫</kbd> | Yarım kelimeyi bırakır, başka hedefe geçersin |
-| <kbd>Esc</kbd> | Mola verir |
+| <kbd>Esc</kbd> | Mola verir, bir daha basınca oyuna döner |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Menüde gezer |
 
 Başka bir sekmeye geçersen oyun kendiliğinden durur. Telefonda ekran klavyesiyle de oynanır.
@@ -152,8 +152,11 @@ Başka bir sekmeye geçersen oyun kendiliğinden durur. Telefonda ekran klavyesi
 
 <div align="center">
 
-**Geliştirici misin?** Kurulum, yayına alma ve kod yapısı için 👉 [Geliştirici Rehberi](docs/GELISTIRICI.md)
+## 👤 Yapımcı
 
-Yapımcı: [asilturkmen.com](https://asilturkmen.com)
+Word Archer, **[Asil Türkmen](https://asilturkmen.com)** tarafından yapıldı.
+Diğer projeleri ve iletişim için: **[asilturkmen.com](https://asilturkmen.com)**
+
+**Geliştirici misin?** Kurulum, yayına alma ve kod yapısı için 👉 [Geliştirici Rehberi](docs/GELISTIRICI.md)
 
 </div>
