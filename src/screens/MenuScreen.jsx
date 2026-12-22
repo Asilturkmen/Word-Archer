@@ -1,116 +1,95 @@
-import React, { useEffect } from 'react'
-import { DURATIONS, DIFFICULTIES } from '../lib/engine.js'
-import { bestFor, boardKey } from '../lib/storage.js'
+import React, { useCallback, useEffect, useMemo } from 'react'
+import { DURATIONS, DIFFICULTIES, RULES } from '../game/engine.js'
+import { boardKey, bestFor } from '../lib/storage.js'
 import { todayKey } from '../lib/rng.js'
-import SpriteView from '../components/SpriteView.jsx'
+import { useTyping } from '../lib/useTyping.js'
+import { sfx } from '../lib/audio.js'
 import Icon from '../components/Icon.jsx'
-import { useApp, Button, IconButton, Pills } from '../components/ui.jsx'
+import { useApp, IconButton, Segmented, WordButton, nf } from '../components/ui.jsx'
 
-const MODE_LIST = [
-  { id: 'classic', icon: 'clock' },
-  { id: 'survival', icon: 'heart' },
-  { id: 'daily', icon: 'calendar' },
-  { id: 'zen', icon: 'infinity' },
-]
+const MODES = ['classic', 'survival', 'daily', 'zen']
+const LINKS = ['board', 'stats', 'settings', 'help']
+
+// Marka: "O" bir hedef tahtası, içine saplanmış bir ok
+function Logo() {
+  return (
+    <h1 className="logo" aria-label="Word Archer">
+      <span aria-hidden="true">W<svg className="logo-o" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#1b3b8b" /><circle cx="50" cy="50" r="37" fill="#f6f8f3" /><circle cx="50" cy="50" r="26" fill="#1b3b8b" /><circle cx="50" cy="50" r="15" fill="#e2452f" />
+        <g transform="translate(50 50) rotate(-33)"><path d="M0 0H178" stroke="#101d42" strokeWidth="15" strokeLinecap="round" /><path d="M0 0H176" stroke="#f2b84b" strokeWidth="7" strokeLinecap="round" />
+          <path d="M150 0l-22-17h30l22 17-22 17h-30Z" fill="#19a7a0" stroke="#101d42" strokeWidth="5" strokeLinejoin="round" /></g></svg>RD <br />ARCHER</span>
+    </h1>
+  )
+}
 
 export default function MenuScreen({ onPlay, onOpen }) {
-  const { t, settings, updateSettings, profile, data, openModal, modalOpen, isTouch } = useApp()
+  const { t, settings, updateSettings, data, profile, world, isTouch } = useApp()
+  const fmt = nf(settings.lang)
   const mode = settings.mode
   const today = todayKey()
 
-  const bestKey = boardKey({ mode, duration: settings.duration, difficulty: settings.difficulty, lang: settings.lang, dailyKey: today })
-  const best = mode === 'zen' ? null : bestFor(data.history, bestKey)
+  const items = useMemo(() => [
+    ...MODES.map((m) => ({ id: m, word: t(`mode_${m}`) })),
+    ...LINKS.map((l) => ({ id: `go:${l}`, word: t(`go_${l}`) })),
+  ], [t])
+
+  const launch = useCallback((m) => { world.archer.release(2); sfx.loose(2); onPlay(m) }, [world, onPlay])
+  const pick = useCallback((id) => { if (id.startsWith('go:')) { world.archer.setDraw(0); onOpen(id.slice(3)) } else launch(id) }, [launch, onOpen, world])
+  const typed = useTyping(items, { lang: settings.lang, onPick: pick, onProgress: (k) => world.archer.setDraw(k ? 0.25 + k * 0.75 : 0) })
 
   useEffect(() => {
     const onKey = (e) => {
-      if (modalOpen) return
-      if (e.key !== 'Enter') return
-      const el = e.target
-      const tag = el && el.tagName
-      // Seçim düğmelerinde (mod / süre / zorluk) Enter doğrudan oyunu başlatır
-      if (tag === 'INPUT' || tag === 'SELECT') return
-      if (tag === 'BUTTON' && el.getAttribute('role') !== 'radio') return
-      if (tag === 'BUTTON' && el.getAttribute('aria-checked') === 'false') { e.preventDefault(); el.click(); return }
-      e.preventDefault()
-      onPlay()
+      if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return
+      const i = MODES.indexOf(mode), inSeg = e.target.closest?.('.seg')
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !inSeg) { e.preventDefault(); sfx.ui(i); updateSettings({ mode: MODES[(i + (e.key === 'ArrowDown' ? 1 : 3)) % 4] }) }
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !inSeg) {
+        // Klasik'te süre, ötekilerde zorluk
+        const [key, all] = mode === 'classic' ? ['duration', DURATIONS] : ['difficulty', DIFFICULTIES]
+        const j = all.indexOf(settings[key]) + (e.key === 'ArrowRight' ? 1 : -1)
+        e.preventDefault()
+        if (mode !== 'daily' && all[j]) { sfx.ui(j); updateSettings({ [key]: all[j] }) }
+      } else if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); launch(mode) }
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onPlay, modalOpen])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mode, settings, updateSettings, launch])
 
-  const soundLabel = settings.muted ? t('unmute') : t('mute')
+  const record = (m) => {
+    if (m === 'zen') return null
+    const b = bestFor(data.history, boardKey({ rules: RULES, mode: m, duration: settings.duration, difficulty: m === 'daily' ? 'normal' : settings.difficulty, lang: settings.lang, dailyKey: today }))
+    return b && t(m === 'daily' ? 'playedToday' : 'best', { n: fmt(b.score) })
+  }
 
   return (
-    <div className="screen menu-screen">
-      <div className="topbar">
-        <Pills small label={t('language')} value={settings.lang} onChange={(v) => updateSettings({ lang: v })} options={[{ value: 'en', label: 'EN' }, { value: 'tr', label: 'TR' }]} />
-        <div className="topbar-right">
-          <IconButton icon={settings.muted ? 'mute' : 'sound'} label={soundLabel} onClick={() => updateSettings({ muted: !settings.muted })} />
-          <IconButton icon="settings" label={t('settings')} onClick={() => openModal('settings')} />
-          <button type="button" className="profile-chip" onClick={() => openModal('settings')} title={t('editName')}>
-            <Icon name="user" size={15} />
-            <span>{profile.name}</span>
-            <Icon name="edit" size={12} />
-          </button>
+    <main className="menu">
+      <div className="menu-main">
+        <Logo />
+        <p className="tag">{t('tag1')} {t('tag2')}</p>
+        <ul className="modes">
+          {MODES.map((m) => {
+            const on = m === mode, rec = record(m)
+            return (
+              <li key={m} className={`mode ${on ? 'sel' : ''}`}>
+                <WordButton word={t(`mode_${m}`)} n={typed.id === m ? typed.n : 0} size="l" onClick={() => launch(m)} onFocus={(e) => !on && e.target.matches(':focus-visible') && updateSettings({ mode: m })}>
+                  <span className="mode-info"><span>{t(`mode_${m}_desc`)}</span>{rec && <small>{rec}</small>}</span>
+                </WordButton>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="mode-opts">
+          <div className={mode === 'classic' ? '' : 'dim'}><span>{t('duration')}</span><Segmented dark label={t('duration')} value={settings.duration} onChange={(duration) => updateSettings({ duration, mode: 'classic' })} options={DURATIONS.map((d) => ({ value: d, label: t('secs', { n: d }) }))} /></div>
+          <div className={mode === 'daily' ? 'dim' : ''}><span>{t('difficulty')}</span><Segmented dark label={t('difficulty')} value={settings.difficulty} onChange={(difficulty) => updateSettings(mode === 'daily' ? { difficulty, mode: 'classic' } : { difficulty })} options={DIFFICULTIES.map((d) => ({ value: d, label: t(`diff_${d}`) }))} /></div>
         </div>
+        <p className="menu-hint">{isTouch ? t('menuHintTouch') : t('menuHint')}</p>
+        <nav className="links">
+          {LINKS.map((l) => <WordButton key={l} word={t(`go_${l}`)} n={typed.id === `go:${l}` ? typed.n : 0} size="s" onClick={() => onOpen(l)} />)}
+        </nav>
       </div>
-
-      <header className="title-block">
-        <h1 className="logo">
-          <Icon name="bow" size={34} stroke={2.4} className="logo-icon" />
-          <span>WORD ARCHER</span>
-          <Icon name="bow" size={34} stroke={2.4} className="logo-icon mirror" />
-        </h1>
-        <p className="tagline">{t('tagline')}</p>
-      </header>
-
-      <div className="menu-stage">
-        <div className="menu-chars">
-          <div className="menu-char"><div className="shadow-sm" /><SpriteView kind="archer" scale={1.6} /></div>
-          <div className="menu-char"><div className="shadow-sm" /><SpriteView kind="goblin" scale={2.1} flip /></div>
-        </div>
-        <div className="platform" />
+      <div className="corner">
+        <button type="button" className="chip" onClick={() => { sfx.ui(); onOpen('settings') }} title={t('editName')}><Icon name="user" size={18} />{profile.name}</button>
+        <IconButton className="lang" label={t('switchLang')} onClick={() => updateSettings({ lang: settings.lang === 'tr' ? 'en' : 'tr' })}><span lang={settings.lang === 'tr' ? 'en' : 'tr'}>{settings.lang === 'tr' ? 'EN' : 'TR'}</span></IconButton>
+        <IconButton icon={settings.muted ? 'mute' : 'sound'} label={settings.muted ? t('unmute') : t('mute')} onClick={() => updateSettings({ muted: !settings.muted })} />
       </div>
-
-      <div className="mode-cards" role="radiogroup" aria-label={t('mode')}>
-        {MODE_LIST.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="radio"
-            aria-checked={mode === m.id}
-            className={`mode-card ${mode === m.id ? 'on' : ''}`}
-            onClick={() => updateSettings({ mode: m.id })}
-          >
-            <Icon name={m.icon} size={20} />
-            <strong>{t(`mode_${m.id}`)}</strong>
-            <small>{t(`mode_${m.id}_desc`)}</small>
-          </button>
-        ))}
-      </div>
-
-      <div className="mode-options">
-        {mode === 'classic' && (
-          <Pills label={t('duration')} value={settings.duration} onChange={(v) => updateSettings({ duration: v })}
-            options={DURATIONS.map((d) => ({ value: d, label: `${d}s` }))} />
-        )}
-        {mode !== 'daily' && (
-          <Pills label={t('difficulty')} value={settings.difficulty} onChange={(v) => updateSettings({ difficulty: v })}
-            options={DIFFICULTIES.map((d) => ({ value: d, label: t(`diff_${d}`) }))} />
-        )}
-        {mode === 'daily' && <span className="daily-note"><Icon name="globe" size={14} /> {t('dailyNote', { date: today })}</span>}
-        {best && <span className="best-note"><Icon name="trophy" size={14} /> {t('yourBest')}: <b>{best.score}</b> · {best.wpm} WPM</span>}
-      </div>
-
-      <Button variant="gold" size="lg" icon="play" className="play-btn" onClick={onPlay} kbd="Enter">{t('play')}</Button>
-
-      <nav className="menu-links">
-        <Button icon="trophy" onClick={() => onOpen('board')}>{t('leaderboard')}</Button>
-        <Button icon="chart" onClick={() => onOpen('stats')}>{t('stats')}</Button>
-        <Button icon="help" onClick={() => openModal('help')}>{t('howTo')}</Button>
-      </nav>
-
-      {isTouch && <div className="touch-note"><Icon name="keyboard" size={14} /> {t('touchNote')}</div>}
-    </div>
+    </main>
   )
 }

@@ -1,56 +1,36 @@
 import React from 'react'
 
-// 24x24 çizgi ikonları (Feather/Lucide tarzı, satır içi — dış bağımlılık yok)
+// 24'lük ızgara, 2px yuvarlak uçlu çizgi. Yalnız burada tanımlı simgeler kullanılır.
 const P = {
-  bow: <><path d="M6 3c7 2.5 10 5.5 10 9s-3 6.5-10 9" /><path d="M6 3v18" /><path d="M2 12h19" /><path d="M18 9l3 3-3 3" /></>,
-  play: <polygon points="6 3 20 12 6 21 6 3" />,
-  pause: <><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></>,
-  restart: <><path d="M1 4v6h6" /><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" /></>,
-  sound: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" /></>,
-  mute: <><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><line x1="23" y1="9" x2="17" y2="15" /><line x1="17" y1="9" x2="23" y2="15" /></>,
-  settings: <><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" /></>,
-  trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" /><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" /></>,
-  chart: <><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></>,
-  help: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
-  heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />,
-  share: <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></>,
-  close: <path d="M18 6L6 18M6 6l12 12" />,
-  check: <path d="M20 6L9 17l-5-5" />,
-  user: <><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>,
-  bolt: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
-  target: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
-  calendar: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>,
-  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
-  flame: <path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 2 4 1-2 1-5 1-8z" />,
-  sword: <><path d="M14.5 17.5L3 6V3h3l11.5 11.5" /><path d="M13 19l6-6" /><path d="M16 16l4 4" /><path d="M19 21l2-2" /></>,
-  skull: <><circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" /><path d="M8 20v2h8v-2" /><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20" /></>,
-  globe: <><circle cx="12" cy="12" r="10" /><line x1="2" y1="12" x2="22" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></>,
-  home: <><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></>,
-  clock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
-  edit: <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />,
-  back: <><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></>,
-  keyboard: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10" /></>,
-  lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
-  infinity: <path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z" />,
-  flag: <><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><line x1="4" y1="22" x2="4" y2="15" /></>,
+  sound: <><path d="M4 9.5v5h3.500L12 18.500v-13L7.500 9.500H4Z" /><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" /></>,
+  mute: <><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500H4Z" /><path d="m16 10 4.500 4.500M20.500 10 16 14.500" /></>,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  back: <path d="M19 12H5.500M11 6l-6 6 6 6" />,
+  pause: <path d="M8.500 5.500v13M15.500 5.500v13" />,
+  keyboard: <><rect x="2.500" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M9.500 10h.01M13 10h.01M16.500 10h.01M8 14h8" /></>,
+  share: <><path d="M12 15V4M8 7.500 12 3.500l4 4" /><path d="M5 12.500V19a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-6.500" /></>,
+  user: <><circle cx="12" cy="8.200" r="3.700" /><path d="M4.800 20c.8-3.800 3.700-5.700 7.200-5.700s6.400 1.900 7.200 5.700" /></>,
+  globe: <><circle cx="12" cy="12" r="8.500" /><path d="M3.500 12h17M12 3.500c2.800 2.600 3.900 5.300 3.900 8.500s-1.100 5.900-3.900 8.500c-2.800-2.600-3.900-5.300-3.900-8.500S9.200 6.100 12 3.500Z" /></>,
+  trophy: <><path d="M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0V4Z" /><path d="M7.500 5.500H4.200c0 3 1.200 4.700 3.500 5M16.500 5.500h3.300c0 3-1.200 4.700-3.500 5M12 14v3.500M8.500 20.500h7M9.800 17.500h4.400" /></>,
+  arrow: <><path d="M6.500 17.500 19.500 4.500M13.500 4.500h6v6" /><path d="M6.500 17.500H3M6.500 17.500V21M9.500 14.500H6M9.500 14.500V18" /></>,
+  bolt: <path d="M13 3 5.500 13.500h5.500L10 21l8-11h-5.700L13 3Z" />,
+  target: <><circle cx="12" cy="12" r="8.500" /><circle cx="12" cy="12" r="4.500" /><circle cx="12" cy="12" r=".8" fill="currentColor" /></>,
+  flame: <path d="M12 3c.6 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .9-3.400 2-4.400.2 1.600.9 2.400 1.800 2.700C10 9 10.300 5.700 12 3Z" />,
+  heart: <path d="M12 20.200S3.800 15.500 3.800 9.400A4.300 4.300 0 0 1 12 7.600a4.300 4.300 0 0 1 8.200 1.800c0 6.100-8.200 10.800-8.200 10.800Z" />,
+  calendar: <><rect x="4" y="5.500" width="16" height="15" rx="2" /><path d="M4 10.500h16M8.500 3v4M15.500 3v4" /></>,
+  shield: <path d="M12 3.200 19.500 6v6c0 4.500-3.200 7.400-7.500 8.800C7.700 19.400 4.500 16.500 4.500 12V6L12 3.200Z" />,
+  skull: <><path d="M12 3.500c-4.600 0-7.700 3-7.700 7 0 2.700 1.300 4.300 3.200 5.400v3.600h9v-3.600c1.900-1.100 3.200-2.700 3.200-5.400 0-4-3.100-7-7.700-7Z" /><path d="M9 11.200h.01M15 11.200h.01M10.500 19.500v-2M13.500 19.500v-2" strokeWidth="2.800" /></>,
+  eye: <><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z" /><circle cx="12" cy="12" r="3" /></>,
+  rain: <path d="M6 3.500 4 10M4 10l-1.200-2M4 10l1.900-1.400M13 3.500 10 13M10 13l-1.200-2M10 13l1.900-1.400M20 3.500 16.500 15M16.500 15l-1.200-2M16.500 15l1.900-1.400M4 20.500h16" />,
+  lock: <><rect x="5.500" y="10.500" width="13" height="9.500" rx="2" /><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500" /></>,
+  check: <path d="m5 12.500 4.500 4.500L19 7.500" />,
+  table: <><rect x="4" y="5" width="16" height="14" rx="1.500" /><path d="M4 10h16M4 14.500h16M10 5v14" /></>,
+  chart: <path d="M4 4v15.500h16M7.500 15l3.500-4.500 3 2.500 5-6.500" />,
 }
 
-export default function Icon({ name, size = 18, fill = false, stroke = 2, className = '', title }) {
+export default function Icon({ name, size = 20, className = '' }) {
   return (
-    <svg
-      className={`icon ${className}`}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={fill ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth={stroke}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden={title ? undefined : 'true'}
-      role={title ? 'img' : undefined}
-    >
-      {title && <title>{title}</title>}
+    <svg className={`icon ${className}`} width={`${size / 16}rem`} height={`${size / 16}rem`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {P[name] || null}
     </svg>
   )

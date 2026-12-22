@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Geliştirici sahnesi: arayüz olmadan 3B dünya + kendi kendine oynayan bot.
+     ör. /tools/dev/scene.html?bot=70&mode=survival&lang=tr   ·   ?view=menu&tod=1.2   ·   ?line=1 (bütün düşmanlar) -->
+<meta charset="utf-8"><title>Word Archer · sahne</title>
+<style>:root{--font-text:"Atkinson Hyperlegible Next Variable",sans-serif;--font-display:"Kufam Variable",sans-serif}html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas><div class="plaques" id="p"></div>
+<script type="module">
+  import '@fontsource-variable/kufam'
+  import '@fontsource-variable/atkinson-hyperlegible-next'
+  import '/src/world/plaques.css'
+  import { World } from '/src/world/index.js'
+  import { Game } from '/src/game/engine.js'
+  const q = new URLSearchParams(location.search), num = (k, d) => +(q.get(k) ?? d)
+  const w = window.world = new World(document.getElementById('c'))
+  if (q.get('q')) w.quality = q.get('q')
+  await Promise.all([w.load('/', () => {}), document.fonts.load('800 40px "Kufam Variable"'), document.fonts.load('700 20px "Atkinson Hyperlegible Next Variable"')])
+  w.fx.letters.draw()
+  w.labels.attach(document.getElementById('p'))
+  w.setView(q.get('view') || 'play', true)
+  if (q.get('tod')) { w.tod.cur = w.tod.target = num('tod'); w._clock = () => {} }
+  const cam = q.get('cam')?.split(',').map(Number)
+  if (cam) { const f = w._camera.bind(w); w._camera = (dt) => { f(dt); w.camera.position.set(cam[0], cam[1], cam[2]); w.camera.fov = cam[6] || 32; w.camera.lookAt(cam[3], cam[4], cam[5]); w.camera.updateProjectionMatrix(); w.camera.updateMatrixWorld() } }
+  if (q.get('line')) {
+    const kinds = (q.get('kinds') || 'koncolos,hortlak,cin,gulyabani,tepegoz,puta').split(',')
+    kinds.forEach((kind, i) => w.enemies.spawn({ id: i + 1, kind, dist: num('dist', 9) + (kind === 'tepegoz' ? 5 : 0), lane: (i - (kinds.length - 1) / 2) * num('gap', 0.46), slowMs: 0, boss: kind === 'tepegoz' }))
+  }
+  const bot = num('bot', 0)
+  if (bot) {
+    const g = window.game = new Game({ mode: q.get('mode') || 'classic', lang: q.get('lang') || 'tr', seed: num('seed', 3), duration: num('dur', 60) })
+    w.setGame(g)
+    let wait = 0.7
+    w.onTick = (dt) => {
+      wait -= dt
+      g.update(dt * 1000)
+      while (wait <= 0 && g.status !== 'ended') {
+        if (g.phase === 'choose') { g.input(g.options[0].word); wait += 0.8; break }
+        if (g.phase === 'clear' || !g.enemies.length) { wait = 0.05; break }
+        if (g.focus >= 1 && g.enemies.length > 3) g.rain()
+        const e = g.target || g.enemies.reduce((a, b) => (b.dist < a.dist ? b : a), g.enemies[0])
+        if (!e) break
+        g.key(Math.random() < num('acc', 0.97) ? e.key[g.typed.length] : 'x')
+        wait += 12 / bot * (0.8 + Math.random() * 0.4)
+      }
+    }
+  }
+  addEventListener('resize', () => w.resize())
+  await w.warmUp()
+  w.start()
+  window.ready = true
+</script>

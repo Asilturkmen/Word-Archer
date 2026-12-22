@@ -1,84 +1,57 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { totals } from '../lib/storage.js'
 import { ACHIEVEMENTS } from '../lib/achievements.js'
 import LineChart from '../components/LineChart.jsx'
 import Icon from '../components/Icon.jsx'
-import { useApp, Button } from '../components/ui.jsx'
+import { useApp, Panel, nf, pct } from '../components/ui.jsx'
+import { modeLabel } from './ResultsScreen.jsx'
 
-export default function StatsScreen({ onBack }) {
-  const { t, data, settings } = useApp()
+export default function StatsScreen({ onClose }) {
+  const { t, data, settings, profile } = useApp()
+  const fmt = nf(settings.lang), loc = settings.lang === 'tr' ? 'tr-TR' : 'en-US'
   const tot = useMemo(() => totals(data.history), [data.history])
   const recent = useMemo(() => data.history.filter((h) => h.elapsed >= 10000).slice(-30), [data.history])
-  const unlockedCount = ACHIEVEMENTS.filter((a) => data.achievements[a.id]).length
-
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); onBack() } }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onBack])
-
+  const got = ACHIEVEMENTS.filter((a) => data.achievements[a.id]).length
   const mins = Math.round(tot.time / 60000)
-  const timeFmt = mins >= 60 ? `${Math.floor(mins / 60)}${t('hShort')} ${mins % 60}${t('mShort')}` : `${mins}${t('mShort')}`
-  const fmtDate = (d) => new Date(d).toLocaleDateString(settings.lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+  const played = mins >= 60 ? `${Math.floor(mins / 60)} ${t('hShort')} ${mins % 60} ${t('mShort')}` : `${mins} ${t('mShort')}`
+  const day = (d, o) => new Date(d).toLocaleDateString(loc, o || { day: 'numeric', month: 'short' })
+  const pts = useMemo(() => recent.map((h, i) => ({ x: i, y: h.wpm, h })), [recent])
 
   return (
-    <div className="screen panel-screen">
-      <div className="panel stats-panel">
-        <div className="panel-head">
-          <Button icon="back" onClick={onBack} kbd="Esc">{t('back')}</Button>
-          <h2 className="pixel">{t('stats')}</h2>
-          <span className="spacer" />
-        </div>
-
-        <div className="stats-body">
-          <div className="stat-tiles">
-            <Tile icon="flag" label={t('gamesPlayed')} value={tot.games} />
-            <Tile icon="clock" label={t('timePlayed')} value={timeFmt} />
-            <Tile icon="check" label={t('wordsTyped')} value={tot.words} />
-            <Tile icon="bolt" label={t('bestWpm')} value={tot.bestWpm} />
-            <Tile icon="chart" label={t('avgWpm')} value={tot.avgWpm} />
-            <Tile icon="target" label={t('avgAcc')} value={`${tot.avgAcc}%`} />
-            <Tile icon="skull" label={t('totalKills')} value={tot.kills} />
-          </div>
-
-          <div className="card">
-            <div className="card-title"><span>{t('wpmTrend')}</span></div>
-            <LineChart
-              width={740} height={140}
-              series={[{ points: recent.map((h, i) => ({ x: i + 1, y: h.wpm })), color: '#f0a030', area: true }]}
-              xFmt={(v) => `#${v}`}
-              emptyText={t('playMore')}
-            />
-          </div>
-
-          <div className="card">
-            <div className="card-title"><span>{t('achievements')}</span><span className="muted">{unlockedCount}/{ACHIEVEMENTS.length}</span></div>
-            <div className="ach-grid">
-              {ACHIEVEMENTS.map((a) => {
-                const at = data.achievements[a.id]
-                return (
-                  <div key={a.id} className={`ach ${at ? 'on' : ''}`} title={at ? fmtDate(at) : ''}>
-                    <span className="ach-icon"><Icon name={at ? a.icon : 'lock'} size={18} /></span>
-                    <span className="ach-text">
-                      <strong>{t(`ach_${a.id}`)}</strong>
-                      <small>{t(`ach_${a.id}_desc`)}</small>
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Tile({ icon, label, value }) {
-  return (
-    <div className="tile">
-      <div className="tile-label"><Icon name={icon} size={12} /> {label}</div>
-      <div className="tile-value pixel">{value}</div>
-    </div>
+    <Panel side="left" className="stats" title={t('go_stats')} sub={profile.name} onClose={onClose}>
+      {tot.games === 0 ? <p className="empty"><Icon name="target" size={30} />{t('noGames')}</p> : (
+        <dl className="facts">
+          <div><dt>{t('bestWpm')}</dt><dd>{tot.bestWpm}</dd></div>
+          <div><dt>{t('avgWpm')}</dt><dd>{tot.avgWpm}</dd></div>
+          <div><dt>{t('avgAcc')}</dt><dd>{pct(settings.lang)(tot.avgAcc)}</dd></div>
+          <div><dt>{t('games')}</dt><dd>{fmt(tot.games)}</dd></div>
+          <div><dt>{t('timePlayed')}</dt><dd>{played}</dd></div>
+          <div><dt>{t('wordsTyped')}</dt><dd>{fmt(tot.words)}</dd></div>
+          <div><dt>{t('totalKills')}</dt><dd>{fmt(tot.kills)}</dd></div>
+        </dl>
+      )}
+      <section>
+        <h3>{t('trend')}</h3>
+        {pts.length < 2 ? <p className="muted">{t('playMore')}</p> : (
+          <LineChart points={pts} refLine={{ y: tot.avgWpm, label: t('chartAvg10', { n: tot.avgWpm }) }} label={t('trend')}
+            xTicks={[[0, day(recent[0].date)], [pts.length - 1, day(recent[recent.length - 1].date)]]}
+            tip={(p) => [`${p.y} ${t('wpm')}`, `${day(p.h.date)}, ${modeLabel(t, p.h)}`]} />
+        )}
+      </section>
+      <section>
+        <div className="sec-head"><h3>{t('medals')}</h3><span className="muted">{got}/{ACHIEVEMENTS.length}</span></div>
+        <ul className="badges">
+          {ACHIEVEMENTS.map((a) => {
+            const at = data.achievements[a.id]
+            return (
+              <li key={a.id} className={at ? 'on' : ''}>
+                <span className={`badge ${at ? 'on' : ''}`}><Icon name={at ? a.icon : 'lock'} size={22} /></span>
+                <span><strong>{t(`ach_${a.id}`)}</strong><small>{t(`ach_${a.id}_desc`)}</small>{at && <small className="muted">{day(at, { day: 'numeric', month: 'short', year: 'numeric' })}</small>}</span>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </Panel>
   )
 }

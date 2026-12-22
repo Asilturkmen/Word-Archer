@@ -1,549 +1,268 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Game, COMBO_TIERS, nextTierAt, REACH_DIST } from '../lib/engine.js'
-import { SPRITES, ENEMY_SCALE } from '../lib/assets.js'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Game, nextTierAt } from '../game/engine.js'
+import { BOONS, BOON_FX as FX } from '../game/kinds.js'
+import { boardKey, bestFor } from '../lib/storage.js'
+import { useTyping } from '../lib/useTyping.js'
 import { sfx } from '../lib/audio.js'
-import SpriteView from '../components/SpriteView.jsx'
-import Icon from '../components/Icon.jsx'
-import { useApp, Button, Kbd } from '../components/ui.jsx'
+import Charm, { Tulip } from '../components/Charm.jsx'
+import { useApp, IconButton, Slider, Word, WordButton, Panel, nf } from '../components/ui.jsx'
 
-// ── sahne yerleşimi (1000×660 sahne pikseli) ──
-const FEET_Y = 624
-const ARCHER_SCALE = 2.5
-const RELEASE_MS = 200 // yay bırakma karesi
-const FLIGHT_MS = 150 // okun uçuş süresi
-const IMPACT_MS = RELEASE_MS + FLIGHT_MS
-const MULT_COLORS = ['#f5e6c8', '#ffd24a', '#ff9a3c', '#ff5a3c']
-
-function enemyGeom(kind) {
-  const d = SPRITES[kind], s = ENEMY_SCALE[kind]
-  return {
-    scale: s,
-    w: d.frameW * s,
-    h: d.frameH * s,
-    cxPx: (d.frameW - d.cx) * s, // ayna çevrildiği için merkez sağdan ölçülür
-    headPx: (d.frameH - d.top) * s,
-    footPx: d.footPad * s,
+// Tılsım açıklamasındaki sayı, seviyeye göre
+export function boonValue(id, lv) {
+  switch (id) {
+    case 'nar': return FX.narEvery[lv]
+    case 'ayaz': return Math.round(FX.ayazSlow[lv] * 100)
+    case 'cift': return FX.ciftEvery[lv]
+    case 'kartal': return Math.round((FX.kartalGain[lv] - 1) * 100)
+    case 'demren': return lv
+    case 'usta': return lv + 1
+    case 'kum': return Math.round((1 - FX.kumSlow[lv]) * 100)
+    case 'bereket': return Math.round((FX.bereketGain[lv] - 1) * 100)
+    default: return ''
   }
 }
-const ARCHER = (() => {
-  const d = SPRITES.archer
-  return { w: d.frameW * ARCHER_SCALE, h: d.frameH * ARCHER_SCALE, cxPx: d.cx * ARCHER_SCALE }
-})()
+
+let sayId = 0
 
 export default function GameScreen({ config, onEnd, onQuit, onRestart }) {
-  const { t, settings, reduced } = useApp()
-  const [game] = useState(() => new Game(config))
-  const subscribe = useCallback((cb) => game.subscribe((type) => { if (type === 'change') cb() }), [game])
-  useSyncExternalStore(subscribe, () => game.version)
+  const { t, settings, data, world, isTouch } = useApp()
+  const [game, setGame] = useState(null)
+  const [, tick] = useState(0)
+  const [say, setSay] = useState(null)
+  const field = useRef(null)
+  const hud = useRef(null)
+  const ended = useRef(false)
+  const fmt = nf(settings.lang)
+  const best = useMemo(() => (config.mode === 'zen' ? 0 : bestFor(data.history, boardKey({ ...config, rules: 3 }))?.score || 0), []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const walking = game.cfg.walking
-  const archerX = walking ? 150 : 250
-  const shakeOn = settings.shake && !reduced
+  const shout = useCallback((text, kind = '', ms = 1500) => { const id = ++sayId; setSay({ id, text, kind }); setTimeout(() => setSay((s) => (s?.id === id ? null : s)), ms) }, [])
 
-  // ── görünüm durumu ──
-  const [shown, setShown] = useState(() => ({ enemy: game.enemy, hp: game.enemy.maxHp }))
-  const [corpses, setCorpses] = useState([])
-  const [splash, setSplash] = useState(null)
-  const [ending, setEnding] = useState(null)
-  const shownRef = useRef(shown)
-  shownRef.current = shown
-
-  const inputRef = useRef(null)
-  const archerRef = useRef(null)
-  const enemyRef = useRef(null)
-  const enemyWrapRef = useRef(null)
-  const fxRef = useRef(null)
-  const arenaRef = useRef(null)
-  const barRef = useRef(null)
-  const flashRef = useRef(null)
-  const view = useRef({ disp: game.enemy.dist + 220, busy: false, trauma: 0, tabAt: 0 })
-  const timers = useRef(new Set())
-  const onEndRef = useRef(onEnd)
-  onEndRef.current = onEnd
-
-  const later = useCallback((ms, fn) => {
-    const id = setTimeout(() => { timers.current.delete(id); fn() }, ms)
-    timers.current.add(id)
-  }, [])
-  useEffect(() => () => { timers.current.forEach(clearTimeout); timers.current.clear() }, [])
-
-  const focusInput = useCallback(() => { inputRef.current && inputRef.current.focus({ preventScroll: true }) }, [])
-  useEffect(() => { focusInput() }, [focusInput])
-
-  // ── efekt yardımcıları (havuzsuz ama sınırlı DOM; Web Animations API) ──
-  const enemyPos = () => {
-    const e = shownRef.current.enemy, g = enemyGeom(e.kind)
-    const x = archerX + view.current.disp
-    return { x, body: FEET_Y - g.headPx * 0.5, head: FEET_Y - g.headPx }
-  }
-
-  const addTrauma = (v) => {
-    if (!shakeOn) return
-    view.current.trauma = Math.min(1, view.current.trauma + v)
-  }
-
-  const spawn = (cls, x, y, style = {}) => {
-    const layer = fxRef.current
-    if (!layer) return null
-    const el = document.createElement('div')
-    el.className = cls
-    el.style.left = x + 'px'
-    el.style.top = y + 'px'
-    Object.assign(el.style, style)
-    layer.appendChild(el)
-    return el
-  }
-  const animate = (el, frames, opts) => {
-    if (!el) return
-    const a = el.animate(frames, opts)
-    a.finished.then(() => el.remove()).catch(() => el.remove())
-  }
-
-  const floater = (x, y, text, color = '#ffd24a', size = 24) => {
-    const layer = fxRef.current
-    if (!layer || layer.querySelectorAll('.fx-floater').length > 10) return
-    const el = spawn('fx-floater', x, y, { color, fontSize: size + 'px' })
-    el.textContent = text
-    const jx = (Math.random() * 2 - 1) * 14, rot = (Math.random() * 2 - 1) * 7
-    if (reduced) { animate(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 700 }); return }
-    animate(el, [
-      { transform: `translate(-50%,-50%) scale(.5) rotate(${rot}deg)`, opacity: 0 },
-      { transform: `translate(calc(-50% + ${jx}px),-110%) scale(1.15) rotate(${rot}deg)`, opacity: 1, offset: 0.2 },
-      { transform: `translate(calc(-50% + ${jx}px),-190%) scale(1) rotate(${rot}deg)`, opacity: 0 },
-    ], { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)' })
-  }
-
-  const sparks = (x, y, n, colors) => {
-    if (reduced || !fxRef.current || fxRef.current.querySelectorAll('.fx-spark').length > 70) return
-    for (let i = 0; i < n; i++) {
-      const sz = 2 + Math.random() * 4
-      const el = spawn('fx-spark', x, y, { width: sz + 'px', height: sz + 'px', background: colors[i % colors.length] })
-      const ang = Math.PI + (Math.random() - 0.5) * 2.2
-      const sp = 40 + Math.random() * 130
-      animate(el, [
-        { transform: 'translate(0,0) scale(1)', opacity: 1 },
-        { transform: `translate(${Math.cos(ang) * sp}px,${Math.sin(ang) * sp + 60}px) scale(.3)`, opacity: 0 },
-      ], { duration: 320 + Math.random() * 260, easing: 'cubic-bezier(.2,.6,.3,1)' })
-    }
-  }
-
-  const ring = (x, y, color = '#ffd24a', size = 3.4) => {
-    if (reduced) return
-    const el = spawn('fx-ring', x - 5, y - 5, { borderColor: color })
-    animate(el, [{ transform: 'scale(.4)', opacity: 0.9 }, { transform: `scale(${size})`, opacity: 0 }], { duration: 260, easing: 'ease-out' })
-  }
-
-  const arrow = (mult) => {
-    const from = { x: archerX - ARCHER.cxPx + 62 * ARCHER_SCALE, y: FEET_Y - 38 * ARCHER_SCALE }
-    const p = enemyPos()
-    const to = { x: p.x - 14, y: p.body }
-    const dx = to.x - from.x, dy = to.y - from.y
-    const ang = (Math.atan2(dy, dx) * 180) / Math.PI
-    const el = spawn(`fx-arrow ${mult >= 3 ? 'fire' : ''}`, from.x, from.y, { transform: `rotate(${ang}deg)` })
-    if (!el) return
-    el.innerHTML = '<i class="fletch"></i><i class="head"></i>'
-    animate(el, [
-      { transform: `translate(0,0) rotate(${ang}deg)` },
-      { transform: `translate(${dx}px,${dy}px) rotate(${ang}deg)` },
-    ], { duration: reduced ? 1 : FLIGHT_MS, easing: 'linear' })
-  }
-
-  const enemyFlinch = () => {
-    const sp = enemyRef.current
-    if (!sp || !sp.el) return
-    if (!reduced) {
-      sp.el.animate([{ filter: 'brightness(2) saturate(.4)' }, { filter: 'none' }], { duration: 140, easing: 'ease-out' })
-      if (!walking) {
-        sp.el.parentElement.animate([
-          { transform: 'translateX(0)' }, { transform: 'translateX(12px)', offset: 0.22 },
-          { transform: 'translateX(-3px)', offset: 0.6 }, { transform: 'translateX(0)' },
-        ], { duration: 300, easing: 'cubic-bezier(.34,1.56,.64,1)' })
-      }
-    }
-    view.current.busy = true
-    sp.once('hit', null, () => { view.current.busy = false })
-  }
-
-  // ── oyun olayları -> görsel/ses ──
-  useEffect(() => game.subscribe((type, d) => {
-    switch (type) {
-      case 'shoot': {
-        archerRef.current && archerRef.current.once('shoot', 'idle')
-        sfx.shoot(d.mult)
-        later(reduced ? 0 : RELEASE_MS, () => arrow(d.mult))
-        later(reduced ? 0 : IMPACT_MS, () => {
-          const p = enemyPos()
-          sfx.hit(d.mult)
-          sparks(p.x - 10, p.body, 7 + d.mult * 2, ['#fff4d0', '#f0a030'])
-          ring(p.x - 10, p.body)
-          floater(p.x + 30, p.head - 58, `+${d.pts}`, MULT_COLORS[d.mult - 1], 20 + d.mult * 2)
-          addTrauma(0.18 + d.mult * 0.04)
-        })
-        break
-      }
-      case 'hit': {
-        const id = d.enemy.id, hp = d.enemy.hp
-        later(reduced ? 0 : IMPACT_MS, () => {
-          if (shownRef.current.enemy.id !== id) return
-          setShown((s) => (s.enemy.id === id ? { ...s, hp } : s))
-          if (hp > 0) enemyFlinch()
-        })
-        break
-      }
-      case 'kill': {
-        const { enemy, bonus, next } = d
-        later(reduced ? 0 : IMPACT_MS + 20, () => {
-          const p = enemyPos()
-          sfx.kill()
-          sparks(p.x, p.body, 18, ['#ffd24a', '#fff4d0', '#ff9a3c'])
-          ring(p.x, p.body, '#ffd24a', 5)
-          floater(p.x, p.head - 90, `+${bonus}`, '#ffd24a', 30)
-          addTrauma(0.42)
-          setCorpses((c) => [...c.slice(-3), { id: enemy.id, kind: enemy.kind, x: p.x }])
-          later(1400, () => setCorpses((c) => c.filter((k) => k.id !== enemy.id)))
-          view.current.disp = next.dist + 220
-          view.current.busy = false
-          setShown({ enemy: next, hp: next.hp })
-        })
-        break
-      }
-      case 'miss': {
-        sfx.miss()
-        const a = archerRef.current
-        if (a && a.el && !reduced) a.el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(0)' }], { duration: 160 })
-        if (d.lostStreak >= 5) {
-          sfx.comboBreak()
-          setSplash({ key: Date.now(), text: t('comboBroken'), kind: 'bad' })
-        }
-        break
-      }
-      case 'combo':
-        sfx.combo(d.mult)
-        setSplash({ key: Date.now(), text: t('comboUp', { n: d.mult }), kind: `m${d.mult}` })
-        break
-      case 'hurt': {
-        sfx.hurt()
-        archerRef.current && archerRef.current.once('hit', 'idle')
-        const sp = enemyRef.current
-        if (sp) { view.current.busy = true; sp.once('attack', null, () => { view.current.busy = false }) }
-        if (flashRef.current && !reduced) flashRef.current.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 520, easing: 'ease-out' })
-        addTrauma(0.7)
-        floater(archerX, FEET_Y - ARCHER.h + 10, '-1 ♥', '#ff6b5a', 26)
-        if (d.lostStreak >= 5) setSplash({ key: Date.now(), text: t('comboBroken'), kind: 'bad' })
-        break
-      }
-      case 'second':
-        if (d.sec <= 5 && d.sec > 0) sfx.tick(d.sec <= 3)
-        break
-      case 'end': {
-        setEnding(d.reason)
-        if (d.reason === 'dead') archerRef.current && archerRef.current.once('death', null)
-        sfx.over(d.reason !== 'dead')
-        const wait = d.reason === 'quit' ? 350 : reduced ? 800 : 1600
-        later(wait, () => onEndRef.current(game.result()))
-        break
-      }
-      default:
-    }
-  }), [game]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── kare döngüsü: motor + düşman konumu + süre çubuğu + sarsıntı ──
+  // ── oyunu kur, dünyaya ve sese bağla ──
   useEffect(() => {
-    let raf, last = performance.now()
-    const loop = (now) => {
-      const dt = Math.min(now - last, 100)
-      last = now
-      game.update(dt)
-      const v = view.current
-      const e = shownRef.current.enemy
-      const wrap = enemyWrapRef.current
-      if (wrap) {
-        v.disp += (e.dist - v.disp) * (1 - Math.exp(-dt / (walking ? 70 : 110)))
-        const g = enemyGeom(e.kind)
-        wrap.style.transform = `translate(${(archerX + v.disp - g.cxPx).toFixed(1)}px, ${(FEET_Y - g.h + g.footPx).toFixed(1)}px)`
-        const moving = Math.abs(e.dist - v.disp) > 4 || (walking && e === game.enemy && e.stun === 0 && game.status === 'running')
-        const sp = enemyRef.current
-        if (sp && !v.busy) sp.play(moving ? 'walk' : 'idle')
-        if (walking && arenaRef.current) {
-          const danger = Math.max(0, Math.min(1, (300 - (v.disp - REACH_DIST)) / 260))
-          arenaRef.current.style.setProperty('--danger', danger.toFixed(2))
+    ended.current = false
+    const boonWords = Object.fromEntries(Object.keys(BOONS).map((b) => [b, t(`b_${b}`)]))
+    const g = new Game({ ...config, loose: settings.loose, boonWords })
+    let recordSaid = !best, wasFull = false, endTimer = 0
+    const off = g.subscribe((type, d) => {
+      switch (type) {
+        case 'change':
+          tick((x) => x + 1)
+          if (g.focus >= 1 && !wasFull) { wasFull = true; sfx.rainReady() } else if (g.focus < 1) wasFull = false
+          if (!recordSaid && g.score > best && g.status === 'running') { recordSaid = true; shout(t('newRecord'), 'gold'); sfx.medal() }
+          break
+        case 'type': sfx.letter(d.n, d.len || 5, g.multiplier); break
+        case 'shoot': if (!d.twin) sfx.loose(d.mult); break
+        case 'slip': sfx.slip(d.slips > 1); break
+        case 'combo': sfx.combo(d.mult); sfx.setTier(d.mult); break
+        case 'comboDown': sfx.comboDown(); sfx.setTier(g.multiplier); break
+        case 'rain': sfx.rain(); break
+        case 'spawn': if (d.enemy.boss) { sfx.bossIn(); sfx.setBoss(true) } break
+        case 'wave': sfx.wave(); if (!d.boss) shout(t('wave', { n: d.n })); break
+        case 'clear': sfx.clear(); shout(t('waveClear', { n: d.n }), 'gold', 1000); break
+        case 'boon': sfx.boon(); break
+        case 'second': if (d.sec <= 5 && d.sec > 0) sfx.tick(d.sec === 1); break
+        case 'pause': sfx.setPaused(true); break
+        case 'resume': sfx.setPaused(false); break
+        case 'end': {
+          sfx.setBoss(false); sfx.setTier(1)
+          if (d.reason !== 'quit') { sfx.end(d.reason === 'time'); shout(t(d.reason === 'time' ? 'sunset' : 'fallen'), d.reason === 'time' ? 'gold' : 'bad', 2400) }
+          endTimer = setTimeout(() => { if (!ended.current) { ended.current = true; onEnd(g.result()) } }, d.reason === 'quit' ? 0 : 1700)
+          break
         }
       }
-      if (barRef.current && game.cfg.timed) barRef.current.style.transform = `scaleX(${game.timeLeft / (game.duration * 1000)})`
-      const arena = arenaRef.current
-      if (arena) {
-        if (v.trauma > 0) {
-          v.trauma = Math.max(0, v.trauma - dt * 0.0026)
-          const s = 7 * v.trauma * v.trauma
-          arena.style.transform = `translate(${((Math.random() * 2 - 1) * s).toFixed(1)}px,${((Math.random() * 2 - 1) * s).toFixed(1)}px)`
-        } else if (arena.style.transform) arena.style.transform = ''
-      }
-      raf = requestAnimationFrame(loop)
+      if ((type === 'kill') && d.enemy.boss) sfx.setBoss(g.enemies.some((e) => e.boss))
+    })
+    world.onSound = (name, d) => {
+      if (name === 'hit') sfx.hit(d)
+      else if (name === 'kill') sfx.kill(d.kind, g.multiplier)
+      else if (name === 'stomp') sfx.stomp(d.near)
+      else sfx[name]?.()
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [game, walking, archerX])
+    world.setGame(g)
+    world.setView('play')
+    world.onTick = (dt) => g.update(dt * 1000)
+    sfx.setScene('play'); sfx.setTier(1); sfx.setBoss(false); sfx.setPaused(false)
+    setGame(g)
+    if (import.meta.env.DEV) window.__game = g
+    return () => { off(); clearTimeout(endTimer); world.onTick = null; world.onSound = null; world.setGame(null); sfx.setPaused(false); sfx.setBoss(false) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── duraklatma: sekme gizlenince / odak kaybolunca ──
+  // ── klavye ──
   useEffect(() => {
-    const onVis = () => { if (document.hidden) game.pause() }
-    const onBlurWin = () => game.pause()
-    document.addEventListener('visibilitychange', onVis)
-    window.addEventListener('blur', onBlurWin)
-    return () => {
-      document.removeEventListener('visibilitychange', onVis)
-      window.removeEventListener('blur', onBlurWin)
-    }
-  }, [game])
-
-  const resume = useCallback(() => { game.resume(); focusInput() }, [game, focusInput])
-  const togglePause = useCallback(() => {
-    if (game.status === 'running') game.pause()
-    else if (game.status === 'paused') resume()
-  }, [game, resume])
-  const finish = useCallback(() => { game.resume(); game.end('quit') }, [game])
-
-  const onKeyDown = (e) => {
-    const now = performance.now()
-    if (game.status === 'ended') { e.preventDefault(); return } // tur kaydedilmeden yeniden başlatma yok
-    if (e.key === 'Tab') {
-      if (game.status === 'paused') return // duraklatma menüsünde Tab ile gezinilebilsin
-      e.preventDefault(); view.current.tabAt = now; return
-    }
-    if (e.key !== 'Enter') { view.current.tabAt = 0; }
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      const chord = now - view.current.tabAt < 1200
-      view.current.tabAt = 0
-      if (chord) { onRestart(); return }
-      if (game.status === 'paused') { resume(); return }
-      game.submit()
-      return
-    }
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      if (game.status === 'ready') onQuit()
-      else togglePause()
-    }
-  }
-
-  // Duraklatma ekranı açılınca odağı "Devam et"e ver (klavyeyle tüm seçeneklere erişilsin)
-  const resumeBtnRef = useRef(null)
-  useEffect(() => {
-    if (game.status === 'paused' && !ending && resumeBtnRef.current) resumeBtnRef.current.focus({ preventScroll: true })
-  }, [game.status, ending])
-
-  // Duraklatma ekranı açıkken (odak butonlarda) klavye
-  useEffect(() => {
-    if (game.status !== 'paused') return
+    if (!game) return
     const onKey = (e) => {
-      if (e.target === inputRef.current) return
-      if (e.key === 'Escape') { e.preventDefault(); resume() }
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.repeat) { e.preventDefault(); return } // basılı kalan tuş yazı sayılmaz
+      // Esc'i mola paneli işlediyse (devam) oyunu yeniden durdurma
+      if (e.key === 'Escape') { if (e.defaultPrevented) return; e.preventDefault(); if (game.status === 'running') game.pause(); else if (game.status === 'ready') onQuit(); return }
+      if (game.status === 'paused') return
+      if (e.key === 'Enter') { if (e.target.closest?.('.boon')) return; e.preventDefault(); game.rain(); return }
+      if (e.key === 'Backspace') { e.preventDefault(); game.release(); return }
+      if (e.key === ' ' || e.key === "'" || e.key === '/') e.preventDefault() // sayfa kayması / hızlı arama
+      if (e.key.length === 1) { e.preventDefault(); game.input(e.key) } // mobil klavyede tuş adı gelmez: bkz. onType
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  })
+    const away = () => { if (document.hidden || !document.hasFocus()) game.pause() }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('blur', away)
+    document.addEventListener('visibilitychange', away)
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('blur', away); document.removeEventListener('visibilitychange', away) }
+  }, [game, onQuit])
 
-  const onInput = (e) => game.input(e.target.value)
-  const onBlur = () => { if (game.status === 'running') game.pause() }
-  const restart = () => { if (game.status !== 'ended') onRestart() }
-  const keepFocus = (e) => e.preventDefault() // HUD butonları odağı çalmasın
+  // Kelime levhaları üstteki göstergenin (saat, dalga, dev çubuğu) altında kalsın
+  useEffect(() => {
+    const el = hud.current
+    if (!el) return
+    const ro = new ResizeObserver(() => { world.labels.inset.top = el.offsetTop + el.offsetHeight + 8 })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [game, world])
 
-  // ── render ──
-  const status = game.status
-  const mult = game.multiplier
-  const tierNext = nextTierAt(game.streak)
-  const tierPrev = COMBO_TIERS[mult - 1]
-  const tierPct = tierNext ? ((game.streak - tierPrev) / (tierNext - tierPrev)) * 100 : 100
-  const liveWpm = game.elapsed > 2500 ? Math.round(game.correctChars / 5 / (game.elapsed / 60000)) : null
-  const secLeft = game.cfg.timed ? Math.ceil(game.timeLeft / 1000) : null
-  const low = secLeft != null && secLeft <= 10 && status !== 'ready'
-  const e = shown.enemy
-  const eg = enemyGeom(e.kind)
-  const hpPct = Math.max(0, (shown.hp / e.maxHp) * 100)
-  const elapsedFmt = `${Math.floor(game.elapsed / 60000)}:${String(Math.floor(game.elapsed / 1000) % 60).padStart(2, '0')}`
+  // Dokunmatik klavye: gizli alana düşen metnin yalnız yeni kısmını oyuna ver
+  const seen = useRef('')
+  const onType = (e) => {
+    const v = e.target.value, p = seen.current
+    if (game && game.status !== 'paused') {
+      if (v.length < p.length) game.release()
+      else game.input(v.startsWith(p) ? v.slice(p.length) : v.slice(-1))
+    }
+    seen.current = v
+    if (v.length > 24) { e.target.value = ''; seen.current = '' }
+  }
+  const openKeyboard = () => { if (isTouch) field.current?.focus({ preventScroll: true }) }
+  useEffect(() => { if (game && isTouch) field.current?.focus({ preventScroll: true }) }, [game, isTouch])
+
+  if (!game) return null
+  const g = game
+  const running = g.status === 'running', ready = g.status === 'ready'
+  const mult = g.multiplier, next = nextTierAt(g.streak)
+  const prevTier = [0, 5, 15, 30][mult - 1]
+  const boss = g.enemies.find((e) => e.boss)
+  const secs = g.cfg.timed ? Math.ceil(g.timeLeft / 1000) : null
+  const beaten = best > 0 && g.score > best
+  const waveLeft = g.cfg.waves ? g.enemies.length + g._queue.length : 0
 
   return (
-    <div className="screen game-screen" onMouseDown={(ev) => { if (!ev.target.closest('button')) { ev.preventDefault(); if (status === 'paused') resume(); else focusInput() } }}>
-      {/* ── üst panel: süre çubuğu + istatistik + kelimeler ── */}
-      <div className={`play-panel ${game.typed && !game.typedOk ? 'err' : ''}`}>
-        <div className="timebar">{game.cfg.timed && <div ref={barRef} className={`timebar-fill ${low ? 'low' : ''}`} />}</div>
-        <div className="hud">
-          <div className="hud-left">
-            <div className="stat">
-              <span className="stat-label">{t('score')}</span>
-              <span key={game.score} className="stat-value pixel pop">{game.score}</span>
-            </div>
-            <div className="stat stat-sm" title={t('kills')}>
-              <Icon name="skull" size={15} />
-              <span className="stat-value">{game.kills}</span>
-            </div>
-          </div>
+    <div className={`game ${g.status}`} onPointerDown={openKeyboard}>
+      <input ref={field} className="ghost-input" type="text" aria-label={t('touchKeyboard')} tabIndex={-1} onInput={onType}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck="false" enterKeyHint="go" />
 
-          <div className="hud-center">
-            {game.cfg.timed && <div className={`timer pixel ${low ? 'low' : ''}`}>{secLeft}</div>}
-            {walking && (
-              <div className="hearts" aria-label={t('hearts', { n: game.hearts })}>
-                {Array.from({ length: game.cfg.hearts }, (_, i) => (
-                  <span key={i} className={`heart ${i < game.hearts ? 'full' : 'empty'}`}><Icon name="heart" size={20} fill={i < game.hearts} /></span>
-                ))}
-                <span className="lvl">{t('level')} {game.level}</span>
-              </div>
-            )}
-            {game.mode === 'zen' && <div className="timer pixel zen">{elapsedFmt}</div>}
-          </div>
-
-          <div className="hud-right">
-            {settings.liveWpm && (
-              <div className="stat stat-sm"><span className="stat-value">{liveWpm ?? '–'}</span><span className="stat-label">WPM</span></div>
-            )}
-            <div className={`combo m${mult}`} title={t('comboHint')}>
-              <span className="combo-mult pixel">x{mult}</span>
-              <span className="combo-bar"><span style={{ width: `${tierPct}%` }} /></span>
-              <span className="combo-streak">{game.streak}</span>
-            </div>
-            {game.mode === 'zen' && (
-              <button type="button" className="btn btn-ghost btn-xs" onMouseDown={keepFocus} onClick={finish}>{t('finish')}</button>
-            )}
-            <button type="button" className="icon-btn" onMouseDown={keepFocus} onClick={togglePause} aria-label={t('pause')} title={`${t('pause')} (Esc)`}><Icon name="pause" size={16} /></button>
-            <button type="button" className="icon-btn" onMouseDown={keepFocus} onClick={restart} aria-label={t('restart')} title={`${t('restart')} (Tab + Enter)`}><Icon name="restart" size={16} /></button>
-          </div>
-        </div>
-        <WordPanel game={game} version={game.version} />
+      <div className="hud-tl">
+        <div className={`score ${beaten ? 'beaten' : ''}`} aria-label={t('score')}><Roll value={g.score} fmt={fmt} /></div>
+        {best > 0 && <div className="score-sub">{beaten ? t('newRecord') : t('best', { n: fmt(best) })}</div>}
+        {g.cfg.hearts > 0 && <div className="lives" role="img" aria-label={t('lives', { n: g.hearts })}>{Array.from({ length: g.maxHearts }, (_, i) => <Tulip key={i} on={i < g.hearts} size={26} />)}</div>}
       </div>
 
-      {status === 'ready' && (
-        <div className="ready-hint">
-          <Icon name="keyboard" size={18} /> {t('startTyping')}
-          <span className="sub">{t('spaceToSubmit')}</span>
-        </div>
-      )}
-
-      {/* ── arena ── */}
-      <div ref={arenaRef} className={`arena ${walking ? 'walking' : ''}`}>
-        <div className="danger-vignette" />
-        <div className="shadow" style={{ left: archerX - 55, top: FEET_Y - 9, width: 110 }} />
-        <div className="actor" style={{ transform: `translate(${archerX - ARCHER.cxPx}px, ${FEET_Y - ARCHER.h}px)` }}>
-          <SpriteView ref={archerRef} kind="archer" scale={ARCHER_SCALE} />
-        </div>
-
-        {corpses.map((c) => {
-          const g = enemyGeom(c.kind)
-          return (
-            <div key={c.id} className="actor corpse" style={{ transform: `translate(${c.x - g.cxPx}px, ${FEET_Y - g.h + g.footPx}px)` }}>
-              <SpriteView kind={c.kind} scale={g.scale} initial="death" flip />
-            </div>
-          )
-        })}
-
-        <div ref={enemyWrapRef} className="actor enemy" key={e.id}>
-          <div className={`enemy-hp ${e.elite ? 'elite' : ''}`} style={{ left: eg.cxPx - 50, top: eg.h - eg.footPx - eg.headPx - 34 }}>
-            <div className="enemy-name">{e.elite && <Icon name="flag" size={11} />}{t(`enemy_${e.kind}`)} · {t('lv')} {e.level}</div>
-            <div className="hp-track"><div className="hp-fill" style={{ width: `${hpPct}%` }} /><span>{shown.hp}/{e.maxHp}</span></div>
-          </div>
-          <div className="enemy-body">
-            <SpriteView ref={enemyRef} kind={e.kind} scale={eg.scale} initial={walking ? 'walk' : 'idle'} flip />
-          </div>
-        </div>
-
-        <div ref={fxRef} className="fx-layer" />
+      <div className="hud-top" ref={hud}>
+        {g.cfg.timed && <SunClock secs={secs} total={g.duration} label={t('secondsLeft', { n: secs })} idle={ready} />}
+        {g.cfg.waves && <div className="wave"><strong>{t('wave', { n: g.wave })}</strong>{waveLeft > 0 && <small>{t('enemiesLeft', { n: waveLeft })}</small>}</div>}
+        {boss && <div className="bossbar"><span className="sr" role="status">{t('bossIn')}</span><b aria-hidden="true">{t('boss')}</b><i><s style={{ transform: `scaleX(${boss.hp / boss.maxHp})` }} /></i></div>}
       </div>
-      <div ref={flashRef} className="hurt-flash" />
 
-      {splash && <div key={splash.key} className={`splash ${splash.kind}`} onAnimationEnd={() => setSplash(null)}>{splash.text}</div>}
+      <div className="hud-tr">
+        {settings.liveWpm && g.typeMs > 2500 && <div className="live"><b>{Math.round(g.wpm)}</b> {t('wpm')}</div>}
+        <IconButton icon="pause" label={t('pause')} onClick={() => (ready ? onQuit() : g.pause())} />
+      </div>
 
-      {ending && (
-        <div className="end-banner">
-          <div className={`end-text pixel ${ending}`}>{t(ending === 'dead' ? 'defeated' : ending === 'time' ? 'timeUp' : 'finished')}</div>
+      <div className="hud-bottom">
+        <div className={`combo c${mult}`} key={mult}>
+          <span className="combo-x">x{mult}</span>
+          <span className="combo-info"><i><s style={{ transform: `scaleX(${next ? (g.streak - prevTier) / (next - prevTier) : 1})` }} /></i>
+            <small>{next ? t('nextTier', { n: next - g.streak, m: mult + 1 }) : t('comboMax')}</small></span>
         </div>
-      )}
+        <button type="button" className={`quiver ${g.focus >= 1 ? 'full' : ''}`} disabled={g.focus < 1} onClick={() => g.rain()} tabIndex={-1}>
+          <span className="quiver-arrows" aria-hidden="true">{Array.from({ length: 10 }, (_, i) => <QuiverArrow key={i} on={g.focus * 10 >= i + 0.999 || g.focus >= 1} />)}</span>
+          <small>{g.focus >= 1 ? <>{t('rain')}<kbd>{isTouch ? t('rainTap') : t('rainHow')}</kbd></> : t('rain')}</small>
+        </button>
+      </div>
 
-      {status === 'paused' && !ending && (
-        <div className="pause-overlay" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) { ev.preventDefault(); resume() } }}>
-          <div className="pause-card">
-            <h2 className="pixel">{t('paused')}</h2>
-            <p>{t('pausedHint')}</p>
-            <div className="pause-actions">
-              <Button variant="gold" icon="play" onClick={resume} ref={resumeBtnRef} kbd="Enter">{t('resume')}</Button>
-              <Button icon="restart" onClick={restart}>{t('restart')}</Button>
-              <Button icon="flag" onClick={finish}>{t('finishRound')}</Button>
-              <Button icon="home" onClick={onQuit}>{t('mainMenu')}</Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <input
-        ref={inputRef}
-        className="type-input"
-        type="text"
-        value={game.typed}
-        onChange={onInput}
-        onKeyDown={onKeyDown}
-        onBlur={onBlur}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        enterKeyHint="send"
-        aria-label={t('typeHere')}
-      />
+      {ready && <p className="start-hint">{t(g.cfg.waves ? 'startHintWaves' : g.cfg.targets ? 'startHintZen' : 'startHint')}</p>}
+      {say && <div className={`say ${say.kind}`} key={say.id} role="status">{say.text}</div>}
+      {g.phase === 'choose' && running && <Boons g={g} t={t} touch={isTouch} />}
+      {g.status === 'paused' && <Pause finish={g.words > 0} onResume={() => { g.resume(); openKeyboard() }} onRestart={onRestart} onQuit={onQuit} onFinish={() => { g.resume(); g.end('quit') }} />}
     </div>
   )
 }
 
-// ── Kelime paneli: 3 satır görünür; aktif kelime 3. satıra geçince bir satır kaydırılır ──
-function WordPanel({ game }) {
-  const box = useRef(null)
-  const [start, setStart] = useState(0)
-  const idx = game.index
-  const s = Math.min(start, idx)
-  const COUNT = 42
+const QuiverArrow = ({ on }) => (
+  <svg className={on ? 'on' : ''} viewBox="0 0 10 34"><path d="M5 1 8.500 8H6v14l3 3v8L5 29.500 1 33v-8l3-3V8H1.500Z" /></svg>
+)
 
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const act = el.querySelector('[data-active]')
-    if (!act) return
-    const words = [...el.children]
-    const tops = []
-    for (const w of words) {
-      const tp = w.offsetTop
-      if (!tops.some((x) => Math.abs(x - tp) < 4)) tops.push(tp)
-    }
-    tops.sort((a, b) => a - b)
-    const line = tops.findIndex((tp) => Math.abs(tp - act.offsetTop) < 4)
-    if (line >= 2) {
-      const first = words.find((w) => Math.abs(w.offsetTop - tops[line - 1]) < 4)
-      if (first) setStart(Number(first.dataset.i))
-    }
-  })
+// Puan yukarı doğru sayar
+function Roll({ value, fmt }) {
+  const [v, setV] = useState(value)
+  const cur = useRef(value)
+  useEffect(() => {
+    let raf
+    const from = cur.current, t0 = performance.now()
+    const f = (now) => { const k = Math.min(1, Math.max(0, now - t0) / 320); cur.current = Math.round(from + (value - from) * (1 - (1 - k) ** 3)); setV(cur.current); if (k < 1) raf = requestAnimationFrame(f) }
+    raf = requestAnimationFrame(f)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  return <span>{fmt(v)}</span>
+}
 
-  const norm = (c) => game.norm(c)
-  const typed = game.typed
-  const items = []
-  for (let i = s; i < s + COUNT; i++) {
-    const word = game.wordAt(i)
-    if (i < idx) {
-      const h = game.history[i]
-      items.push(<span key={i} data-i={i} className={`w ${h && h.ok ? 'done' : 'wrong'}`}>{word}</span>)
-    } else if (i > idx) {
-      items.push(<span key={i} data-i={i} className="w">{word}</span>)
-    } else {
-      const cells = []
-      const n = Math.max(word.length, typed.length)
-      for (let j = 0; j < n; j++) {
-        if (j === typed.length) cells.push(<span key="caret" className="caret" />)
-        let cls = 'c', ch = word[j]
-        if (j < typed.length) {
-          if (j < word.length) cls = norm(typed[j]) === norm(word[j]) ? 'c ok' : 'c bad'
-          else { cls = 'c extra'; ch = typed[j] }
-        }
-        cells.push(<span key={j} className={cls}>{ch}</span>)
-      }
-      if (typed.length >= n) cells.push(<span key="caret" className="caret" />)
-      items.push(<span key={i} data-i={i} data-active="" className="w active">{cells}</span>)
-    }
-  }
-  return <div className="words" ref={box} lang={game.lang}>{items}</div>
+// Güneş saattir: ufka değince süre biter
+function SunClock({ secs, total, label, idle }) {
+  const p = 1 - secs / total
+  const a = Math.PI * (0.80 - 0.80 * p)
+  const x = 110 + Math.cos(a) * 92, y = 76 - Math.sin(a) * 60
+  return (
+    <div className={`sun ${secs <= 5 && !idle ? 'low' : ''}`} role="timer" aria-label={label}>
+      <svg viewBox="0 0 220 84" aria-hidden="true">
+        <path d="M18 76A92 60 0 0 1 202 76" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="1 7" strokeLinecap="round" opacity=".8" />
+        <path d="M2 76.500H218" stroke="currentColor" strokeWidth="2.500" strokeLinecap="round" />
+        <g className="sun-disc" style={{ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }}>
+          {Array.from({ length: 8 }, (_, i) => <path key={i} d="M0-14V-18" stroke="#ffd36e" strokeWidth="3" strokeLinecap="round" transform={`rotate(${i * 45})`} />)}
+          <circle r="9.500" fill="#ffc24a" stroke="#fff3d6" strokeWidth="2" />
+        </g>
+      </svg>
+      <b>{secs}</b>
+    </div>
+  )
+}
+
+function Boons({ g, t, touch }) {
+  return (
+    <div className="boons" role="group" aria-label={t('boonTitle')}>
+      <h2>{t('boonTitle')}</h2>
+      <div className="boon-row">
+        {g.options.map((o, i) => {
+          const max = BOONS[o.id].max
+          return (
+            <button type="button" className={`boon ${g.targetId === o.id ? 'on' : ''}`} key={o.id} style={{ '--i': i }} onClick={() => { sfx.unlock(); g.choose(o.id) }}>
+              <Charm id={o.id} size={104} />
+              <Word n={g.targetId === o.id ? g.typed.length : 0} size="l">{o.word}</Word>
+              <p>{t(`b_${o.id}_d`, { n: boonValue(o.id, o.level) })}</p>
+              <span className="lv" aria-label={t('boonLevel', { n: o.level })}>{Array.from({ length: max }, (_, k) => <i key={k} className={k < o.level ? 'on' : ''} />)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="boons-hint">{t(touch ? 'boonHintTouch' : 'boonHint')}</p>
+    </div>
+  )
+}
+
+function Pause({ finish, onResume, onRestart, onQuit, onFinish }) {
+  const { t, settings: s, updateSettings } = useApp()
+  const acts = { p_resume: onResume, ...(finish ? { p_finish: onFinish } : {}), p_restart: onRestart, p_quit: onQuit }
+  const items = useMemo(() => Object.keys(acts).map((id) => ({ id, word: t(id) })), [t, finish]) // eslint-disable-line react-hooks/exhaustive-deps
+  const typed = useTyping(items, { lang: s.lang, onPick: (id) => acts[id]() })
+  useEffect(() => {
+    const on = (e) => { if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); onResume() } }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [onResume])
+  return (
+    <div className="veil">
+      <Panel title={t('paused')} onClose={onResume} className="panel-pause">
+        <p className="lead">{t('pausedHint')}</p>
+        <div className="stack">{items.map((x, i) => <WordButton key={x.id} word={x.word} n={typed.id === x.id ? typed.n : 0} size="l" kind={i ? '' : 'go'} onClick={acts[x.id]} />)}</div>
+        <div className="pause-snd">
+          <Slider label={t('sfxVol')} value={s.muted ? 0 : s.volume} onChange={(volume) => updateSettings({ volume, muted: false })} onDone={() => sfx.loose(2)} />
+          <Slider label={t('musicVol')} value={s.muted ? 0 : s.music} onChange={(music) => updateSettings({ music, muted: false })} />
+        </div>
+      </Panel>
+    </div>
+  )
 }

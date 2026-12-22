@@ -1,33 +1,10 @@
-# 🛠️ Word Archer — Geliştirici Rehberi
+# 🛠️ Word Archer: Geliştirici Rehberi
 
-> Oyunu tanıtan sade anlatım için ana [README](../README.md) dosyasına bak. Bu sayfa kurulum, yayına alma ve kod yapısı içindir.
+> Oyunu tanıtan sade anlatım ana [README](../README.md) dosyasında. Bu sayfa kurulum, yayına alma ve kod yapısı içindir.
 
-Piksel sanatlı, tarayıcıda çalışan bir **yazma (typing) oyunu**. Kelimeleri yaz, ok fırlat, kombo yap; goblin ve iskelet dalgalarını yen.
-Türkçe ve İngilizce kelime havuzu, dört oyun modu, istatistikler, başarımlar ve (opsiyonel) global sıralama.
+![Word Archer](../public/og.jpg)
 
-![Word Archer](../public/og-image.jpg)
-
-## Özellikler
-
-- **4 mod**
-  - **Klasik:** 15, 30, 60 ya da 120 saniyede olabildiğince çok puan topla.
-  - **Hayatta Kal:** 3 canla oynarsın. Düşmanlar sana doğru yürür, biri ulaşırsa bir can gider.
-  - **Günlük Meydan Okuma:** Herkes aynı gün aynı kelimeleri yazar (tohumlu rastgelelik).
-  - **Pratik:** Süre ve baskı yok, sıralamaya sayılmaz.
-- **Kombo sistemi:** 5 doğru kelimede x2, 15'te x3, 30'da x4 çarpan. Yüksek komboda hasar ve puan artar, x3'ten sonra alevli ok atılır.
-- **Düşman dalgaları:** Her düşmanın can barı var. Her 5. düşman güçlü bir "kaptan"dır. Ölüm, vuruş ve saldırı animasyonları var.
-- **Yazma deneyimi**
-  - Süre ilk harfle başlar.
-  - Kelimeler satır satır kayar.
-  - Hatalı harfler hem renkle hem alt çizgiyle gösterilir (renk körlüğüne uygun).
-  - Kısayollar: Boşluk kelimeyi gönderir, Ctrl+Backspace kelimeyi siler, Esc duraklatır, Tab+Enter hızlıca yeniden başlatır.
-  - Sekme değişince ya da odak kaybolunca oyun otomatik duraklar.
-- **Sonuç ekranı:** WPM, ham WPM, doğruluk, en iyi kombo, saniye bazlı hız grafiği, kaçırılan kelimeler, rekor karşılaştırması ve paylaş butonu.
-- **İlerleme:** Kişisel rekorlar, istatistik ekranı (son 30 oyunun WPM trendi) ve 13 başarım.
-- **Ses:** Tüm efektler WebAudio ile anında üretilir, ses dosyası gerekmez. Ses seviyesi ayarlanabilir, sessize alınabilir.
-- **Erişilebilirlik:** "Hareketleri azalt" desteği (işletim sistemi ayarını izler), klavyeyle tam kullanım, modallarda odak yönetimi.
-- **Türkçe doğru:** `I/ı` ve `İ/i` karşılaştırmaları Türkçe kurallarıyla yapılır.
-- **Hafif:** Tek bağımlılık React. Toplam yaklaşık 80 KB gzip JS; arka plan 180 KB WebP.
+React arayüzü, three.js sahnesi ve ikisinden de bağımsız bir oyun motoru. Bütün 3B modeller Blender'da **kodla** kurulur, bütün sesler tarayıcıda üretilir; depoda dışarıdan alınmış model, doku ya da ses yoktur.
 
 ## Hızlı başlangıç
 
@@ -39,7 +16,79 @@ npm run build     # yayına hazır dosyalar -> dist/
 npm run preview   # derlenmiş sürümü yerelde dene
 ```
 
-Node 18 veya üstü gerekir.
+Node 18 veya üstü gerekir. Oyuncu ilk açılışta yaklaşık 2 MB indirir (modeller 1,7 MB, kod 0,3 MB sıkıştırılmış).
+
+## Kod haritası
+
+```
+src/
+  game/          oyunun kendisi: saf JS, ekran bilmez, test edilir
+    engine.js      harf -> yay, kelime -> ok; kombo, can, dalga, tılsım, puan
+    typing.js      harf eşleme ve hedef seçimi (Türkçe büyük/küçük harf, karakter esnekliği)
+    roster.js      kim, hangi sırayla, hangi kelimeyle gelir (tohumlu: aynı tohum aynı tur)
+    kinds.js       DENGE: düşman canları ve hızları, tılsımların gücü, dalga boyu
+  world/         three.js sahnesi: motorun olaylarını dinler, görselleştirir
+    index.js       World: döngü, kamera, kalite düzeyleri, olay -> görüntü eşlemesi
+    archer.js      okçunun duruşu ve yay gerişi (rig.js: ters kinematik, cloth.js: pelerin)
+    enemies.js     düşmanların yürüyüşü, vuruluşu, ölümü
+    env.js         vadi, bitki örtüsü, gökyüzü, gün döngüsü
+    arrows.js      oklar ve izleri · fx.js: kıymıklar, toz, halkalar, uçuşan harfler
+    labels.js      kelime levhaları (DOM; üst üste binmesin diye dizilir)
+    materials.js   gölgelendiriciler · post.js: parlama ve renk ayarı
+    assets.js      model yükleyici
+  screens/       Menü, Oyun göstergesi, Sonuç, Sıralama, Profil, Ayarlar, Yardım
+  components/    çini düğmeler ve paneller, simgeler, grafik, tuş haritası
+  lib/           kelime karışımı, kayıt (localStorage), nişanlar, ses, çevrim içi tablo
+  data/          kelime listeleri (her dilde 700+)
+  i18n.js        TR / EN metinler
+tools/           Blender betikleri, model sıkıştırma, denge simülasyonu, geliştirici sahnesi
+tests/           Vitest birim testleri
+```
+
+**Akış:** `GameScreen` bir `Game` kurar ve `world.setGame(game)` der. World her karede `game.update(ms)` çağırır; motor `shoot`, `hit`, `kill`, `wave` gibi olaylar yayar; sahne, ses ve gösterge bunları dinler. Motor hiçbirini tanımaz.
+
+**Kalite:** Otomatik ayarda kare süresi uzarsa oyun Yüksek → Orta → Düşük kademelerine kendiliğinden iner. Kademeler `world/index.js` içindeki `QUALITY` tablosunda.
+
+## Dengeyi değiştirmek
+
+Sayıların hepsi `src/game/kinds.js` içinde. Değiştirdikten sonra farklı hızda yazan oyuncuları oynat:
+
+```bash
+node tools/balance.mjs    # 20-140 kelime/dk için ulaşılan dalga, puan, sızan düşman
+```
+
+Puan hesabını değiştirirsen `engine.js` içindeki `RULES` sayısını artır. Kayıtlar bu sayıyla saklanır, eski puanlar yeni tabloya karışmaz.
+
+## Modeller
+
+Modeller `tools/blender/*.py` betikleriyle üretilir (Blender 5.x, arayüz açılmaz):
+
+```bash
+cd tools/blender
+blender -b --factory-startup --python archer.py     # ham dosya -> tools/blender/out/ (git'e girmez)
+cd ../..
+npm run models                                      # sıkıştırıp public/models/ içine koyar
+npm run models -- archer                            # yalnız biri
+```
+
+- `wa_lib.py` ortak yapı taşlarıdır: kesit ören gövdeler, tutamlar, kemik ağırlıkları, ışınla hesaplanan gölge.
+- `WA_PREVIEW=klasör` ortam değişkeni verilirse betik önizleme resmi de basar.
+- Doku yok: renk ve gölge tepe noktalarında durur. `glow` adlı malzeme ışık yayan parçadır.
+- `valley.py` ayrıca `valley.json` yazar: zemin yüksekliği ve patika. Düşmanlar bununla yürür.
+
+**Yeni düşman eklemek için:** betiğini yaz ve modeli üret → `game/kinds.js` içinde can, hız, kelime ağırlığı ve Dalgalar'da ne zaman geleceği (`kindWeights`) → süreli modlar için `game/roster.js` → `world/enemies.js` içinde yürüyüşü → `world/assets.js` dosya listesi → `i18n.js` içinde `f_<ad>` ve `f_<ad>_d`.
+
+## Geliştirici sahnesi
+
+`npm run dev` açıkken arayüzsüz sahne:
+
+| Adres | Ne gösterir? |
+|---|---|
+| `/tools/dev/scene.html?bot=70` | 70 kelime/dk yazan bot kendi kendine oynar |
+| `/tools/dev/scene.html?view=menu&tod=1.2` | Menü kadrajı, seçilen saatte (0 altın saat, 1 gün batımı, 3 gece, 4 şafak) |
+| `/tools/dev/scene.html?line=1` | Bütün düşmanlar yan yana |
+
+Yardım ekranındaki portreler bu sahneden çekilir: `py -3 tools/dev/portraits.py` (Playwright ve Pillow ister).
 
 ## Yayına alma
 
@@ -51,7 +100,7 @@ Node 18 veya üstü gerekir.
 | **Vercel** | Repo'yu içe aktar. `vercel.json` hazır, ek ayar gerekmez. |
 | **GitHub Pages** | Repo → Settings → Pages → Source: **GitHub Actions**. Sonra `main`'e her push'ta [`deploy-pages.yml`](../.github/workflows/deploy-pages.yml) siteyi yayınlar. |
 
-> **Open Graph görseli:** Sosyal medya önizlemesi için `index.html` içindeki `og:image` değerini tam adresle değiştir (ör. `https://alanadin.com/og-image.jpg`). Çoğu platform göreli yolu kabul etmez.
+> **Paylaşım görseli:** `index.html` içindeki `og:image` değerini tam adresle değiştir (ör. `https://alanadin.com/og.jpg`). Çoğu platform göreli yolu kabul etmez.
 
 ## Opsiyonel: Global sıralama (Supabase)
 
@@ -69,37 +118,16 @@ VITE_SUPABASE_URL=https://xxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
 ```
 
-> ⚠️ **Bilinen sınırlama:** Global sıralamada hesap sistemi yok; takma ad ile gönderilir. Sunucu makul olmayan değerleri (WPM > 250 vb.) reddeder ve her oyuncunun yalnızca en iyi skorunu gösterir. Ancak isteyen biri API'ye elle sahte skor gönderebilir. Hobi projesi için yeterli; ciddi rekabet istenirse Supabase Auth ve sunucu tarafı doğrulama eklenmeli.
+**2. sürümden geçiyorsan** iki şey yap:
 
-## Proje yapısı
+- `schema.sql` dosyasını SQL Editor'de bir kez daha çalıştır. Puanlar büyüdüğü için tablo sınırlarını genişletir, kayıtları silmez. Çalıştırmazsan oyun bozulmaz ama 200.000 üstü puanlar 200.000 olarak kaydedilir.
+- `src/lib/online.js` içindeki `SEASON` tarihini yayına aldığın güne çek. Eski kurallarla yapılmış puanlar bu tarihten önce kaldığı için tabloda görünmez.
 
-```
-src/
-  lib/
-    engine.js        oyun motoru (saf JS; modlar, kombo, düşmanlar, zamanlayıcı, istatistik)
-    words.js         tohumlanabilir kelime üretimi + zorluk rampası
-    storage.js       localStorage (profil, ayarlar, geçmiş, rekorlar)
-    achievements.js  başarım tanımları
-    audio.js         WebAudio ses efektleri
-    online.js        opsiyonel Supabase REST istemcisi
-    sprite.js        sprite-sheet oynatıcı
-    assets.js        asset yolları ve sprite tanımları
-  screens/           Menü, Oyun, Sonuç, Sıralama, İstatistik, Ayarlar/Yardım
-  components/        Sahne ölçekleme, ikonlar, modal/buton/toast, SVG grafik
-  data/              words-en.js, words-tr.js (~700+ kelime/dil)
-  i18n.js            TR / EN metinler
-tests/               Vitest birim testleri
-supabase/schema.sql  opsiyonel global sıralama şeması
-```
+> ⚠️ **Bilinen sınırlama:** Global sıralamada hesap sistemi yok; takma ad ile gönderilir. Sunucu makul olmayan değerleri (250 kelime/dk üstü vb.) reddeder ve her oyuncunun yalnızca en iyi skorunu gösterir. Ancak isteyen biri API'ye elle sahte skor gönderebilir. Hobi projesi için yeterli; ciddi rekabet istenirse Supabase Auth ve sunucu tarafı doğrulama eklenmeli.
 
-## Görseller ve lisanslar
+## Lisanslar
 
-| Varlık | Kaynak | Lisans notu |
-|---|---|---|
-| Okçu | CraftPix.net | Oyunda kullanım serbest; ham dosyaların yeniden dağıtımı yasak. |
-| Goblin | [LuizMelo — Monsters Creatures Fantasy](https://luizmelo.itch.io/monsters-creatures-fantasy) | CC0 |
-| İskeletler | [MonoPixelArt — Skeletons Pack](https://monopixelart.itch.io/skeletons-pack) | Oyunda kullanım serbest; yeniden dağıtım ve satış yasak. |
-
-Oyunda yalnızca kullanılan kareler `public/sprites/` altında bulunur. Ham asset paketleri (`wordassets/`) lisansları nedeniyle repoya dahil edilmez (`.gitignore`).
-
-Yazı tipleri: Press Start 2P, Pixelify Sans, Rubik (Google Fonts, OFL).
+- **3B modeller, sesler, arayüz çizimleri:** bu depodaki kodla üretilir.
+- **Yazı tipleri:** [Kufam](https://github.com/originaltype/kufam) ve [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) (SIL OFL). Fontsource paketleriyle gelir, dış sunucuya istek atılmaz.
+- **Kütüphaneler:** React ve three.js (MIT).
+- **Eski 2B sürümün görselleri** (`public/sprites`) artık kullanılmıyor. Depoda durdukları sürece: okçu [CraftPix.net](https://craftpix.net) (ham dosyaların yeniden dağıtımı yasak), goblin [LuizMelo](https://luizmelo.itch.io/monsters-creatures-fantasy) (CC0), iskeletler [MonoPixelArt](https://monopixelart.itch.io/skeletons-pack) (yeniden dağıtım ve satış yasak).

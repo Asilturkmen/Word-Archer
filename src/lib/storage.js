@@ -7,6 +7,7 @@ const MAX_HISTORY = 200
 export const DEFAULT_SETTINGS = {
   lang: null, // null -> tarayıcı dilinden seç
   volume: 0.7,
+  music: 0.45,
   muted: false,
   liveWpm: true,
   shake: true,
@@ -14,6 +15,9 @@ export const DEFAULT_SETTINGS = {
   mode: 'classic',
   duration: 60,
   difficulty: 'normal',
+  quality: 'auto', // auto | high | medium | low
+  loose: false, // ş yerine s kabul et
+  bigLabels: false,
 }
 
 function randomName(lang) {
@@ -81,17 +85,19 @@ export function sanitizeName(s) {
 
 // Geçmişte kaydedilecek sade kayıt (grafik örnekleri hariç)
 export function toHistoryEntry(run) {
-  const { samples, missed, ...rest } = run
+  const { samples, missed, keyStats, ...rest } = run
   return rest
 }
 
 // Aynı "tahtadaki" koşular: mod + süre + zorluk + dil (günlükte tarih + dil).
-// Farklı zorluk/dil skorları birbirini geçmesin.
+// Farklı zorluk/dil skorları birbirini geçmesin. Puanlama 3. sürümde değişti:
+// eski (2B) turlar geçmişte ve istatistikte kalır ama ayrı tahtada sayılır.
 export function boardKey(run) {
   const lang = run.lang || 'en'
-  if (run.mode === 'daily') return `daily:${run.dailyKey}:${lang}`
-  if (run.mode === 'classic') return `classic:${run.duration}:${run.difficulty || 'normal'}:${lang}`
-  return `${run.mode}:${run.difficulty || 'normal'}:${lang}`
+  const old = (run.rules || 2) < 3 ? 'v2:' : ''
+  if (run.mode === 'daily') return `${old}daily:${run.dailyKey}:${lang}`
+  if (run.mode === 'classic') return `${old}classic:${run.duration}:${run.difficulty || 'normal'}:${lang}`
+  return `${old}${run.mode}:${run.difficulty || 'normal'}:${lang}`
 }
 
 export function bestFor(history, key) {

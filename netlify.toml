@@ -5,7 +5,7 @@
 [build.environment]
   NODE_VERSION = "20"
 
-# Sprite ve hash'li derleme dosyaları uzun süre önbelleğe alınabilir
+# Adında hash olan derleme dosyaları uzun süre önbelleğe alınabilir
 [[headers]]
   for = "/assets/*"
   [headers.values]

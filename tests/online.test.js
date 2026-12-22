@@ -37,6 +37,28 @@ describe('online leaderboard client', () => {
     })
   })
 
+  it('stays inside the limits of the table', async () => {
+    await online.submitScore({ ...run, mode: 'survival', score: 345678, kills: 1200 }, 'Okçu')
+    await online.submitScore({ ...run, mode: 'survival', score: 9e6, kills: 9000 }, 'Okçu')
+    expect([calls[0].body.score, calls[0].body.kills]).toEqual([345678, 1200])
+    expect([calls[1].body.score, calls[1].body.kills]).toEqual([5000000, 5000])
+  })
+
+  it('falls back to the old limits when the table was never migrated', async () => {
+    const reject = (max) => vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+      const body = JSON.parse(init.body)
+      calls.push({ body })
+      return body.score > max ? { ok: false, status: 400, text: async () => '' } : { ok: true, status: 201, text: async () => '' }
+    }))
+    reject(200000)
+    expect(await online.submitScore({ ...run, mode: 'survival', score: 345678, kills: 1200 }, 'Okçu')).toBe(true)
+    expect(calls.map((c) => [c.body.score, c.body.kills])).toEqual([[345678, 1200], [200000, 1000]])
+    calls.length = 0
+    reject(0) // başka bir nedenle red: aynı satır yeniden denenmez
+    await expect(online.submitScore(run, 'Okçu')).rejects.toThrow('HTTP 400')
+    expect(calls.length).toBe(1)
+  })
+
   it('calls top_scores with the SQL function parameter names', async () => {
     const rows = await online.fetchTop({ mode: 'classic', duration: 30, lang: 'en', period: 'week' })
     const c = calls[0]
@@ -48,6 +70,24 @@ describe('online leaderboard client', () => {
     expect(typeof c.body.p_since).toBe('string')
     expect(c.init.headers.Prefer).toBeUndefined()
     expect(rows[0].name).toBe('Okçu')
+  })
+
+  it('never mixes in scores from before the scoring change', async () => {
+    const q = { mode: 'survival', lang: 'tr' }
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(Date.parse(online.SEASON) + 2 * 864e5) // sezonun 2. günü: "bu hafta" da sezon başından
+      await online.fetchTop({ ...q, period: 'week' })
+      await online.fetchTop({ ...q, period: 'all' })
+      vi.setSystemTime(Date.parse(online.SEASON) + 30 * 864e5)
+      await online.fetchTop({ ...q, period: 'week' })
+      await online.fetchTop({ ...q, period: 'all' })
+    } finally { vi.useRealTimers() }
+    const since = calls.map((c) => c.body.p_since)
+    expect(since[0]).toBe(online.SEASON)
+    expect(since[1]).toBe(online.SEASON)
+    expect(Date.parse(since[2])).toBe(Date.parse(online.SEASON) + 23 * 864e5)
+    expect(since[3]).toBe(online.SEASON)
   })
 
   it('uses duration 0 for survival and the date seed for daily', async () => {
