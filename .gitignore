@@ -3,6 +3,10 @@ node_modules/
 dist/
 coverage/
 
+# Blender'ın ham çıktısı (oyuna giren sıkıştırılmış hâli public/models altında)
+tools/blender/out/
+__pycache__/
+
 # env (Supabase keys etc.)
 .env
 .env.local

@@ -1,25 +1,29 @@
 {
   "name": "word-archer",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "models": "node tools/pack-models.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/kufam": "^5.3.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.0",
     "vitest": "^3.2.7"
   },
-  "description": "Pixel-art typing game: type words, shoot arrows, defeat waves of enemies.",
+  "description": "3D typing game in the browser: every letter draws the bow, the last one lets the arrow go.",
   "engines": {
     "node": ">=18"
   }

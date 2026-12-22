@@ -11,16 +11,22 @@ create table if not exists public.scores (
   duration    int     not null check (duration in (0, 15, 30, 60, 120)),
   difficulty  text    not null check (difficulty in ('easy', 'normal', 'hard')),
   lang        text    not null check (lang in ('en', 'tr')),
-  score       int     not null check (score between 1 and 200000),
+  score       int     not null check (score between 1 and 5000000),
   wpm         int     not null check (wpm between 0 and 250),
   accuracy    numeric(5, 1) not null check (accuracy between 0 and 100),
-  kills       int     not null check (kills between 0 and 1000),
+  kills       int     not null check (kills between 0 and 5000),
   seed        text    check (seed is null or char_length(seed) <= 16),
   -- mod ile süre tutarlı olmalı
   check ((mode = 'classic' and duration in (15, 30, 60, 120)) or (mode = 'daily' and duration = 60) or (mode = 'survival' and duration = 0)),
   check ((mode = 'daily') = (seed is not null)),
   check (mode <> 'daily' or difficulty = 'normal')
 );
+
+-- Tablo 2. sürümden kalmaysa sınırları genişlet (3. sürümde puanlar büyüdü). Tekrar çalıştırmak güvenlidir.
+alter table public.scores drop constraint if exists scores_score_check;
+alter table public.scores add constraint scores_score_check check (score between 1 and 5000000);
+alter table public.scores drop constraint if exists scores_kills_check;
+alter table public.scores add constraint scores_kills_check check (kills between 0 and 5000);
 
 create index if not exists scores_board_idx on public.scores (mode, duration, difficulty, lang, score desc);
 create index if not exists scores_seed_idx on public.scores (seed) where seed is not null;

@@ -1,157 +1,170 @@
-import React, { useEffect, useState } from 'react'
-import LineChart from '../components/LineChart.jsx'
-import SpriteView from '../components/SpriteView.jsx'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import LineChart, { BAD } from '../components/LineChart.jsx'
+import KeyMap, { missRate } from '../components/KeyMap.jsx'
+import Charm from '../components/Charm.jsx'
 import Icon from '../components/Icon.jsx'
 import { ACHIEVEMENTS } from '../lib/achievements.js'
-import { onlineEnabled } from '../lib/online.js'
-import { useApp, Button } from '../components/ui.jsx'
+import { useTyping } from '../lib/useTyping.js'
+import { sfx } from '../lib/audio.js'
+import { useApp, IconButton, Panel, WordButton, nf, pct } from '../components/ui.jsx'
 
 export function modeLabel(t, r) {
   const parts = [t(`mode_${r.mode}`)]
-  if (r.mode === 'classic') parts.push(`${r.duration}s`)
-  if (r.mode === 'daily' && r.dailyKey) parts.push(r.dailyKey)
-  if (r.mode !== 'daily') parts.push(t(`diff_${r.difficulty}`))
-  return parts.join(' · ')
+  if (r.mode === 'classic') parts.push(t('secs', { n: r.duration }))
+  if (r.mode === 'daily') { const [y, m, d] = r.dailyKey.split('-'); parts.push(new Date(y, m - 1, d).toLocaleDateString(t.lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long' })) }
+  else parts.push(t(`diff_${r.difficulty}`))
+  return parts.join(', ')
 }
 
-function useCountUp(target, reduced) {
-  const [v, setV] = useState(reduced ? target : 0)
+function useCountUp(target, still) {
+  const [v, setV] = useState(still ? target : 0)
   useEffect(() => {
-    if (reduced) { setV(target); return }
+    if (still) { setV(target); return }
     let raf
-    const start = performance.now(), dur = 1100
-    const step = (now) => {
-      const p = Math.min(1, (now - start) / dur)
-      setV(Math.round(target * (1 - Math.pow(1 - p, 3))))
-      if (p < 1) raf = requestAnimationFrame(step)
+    const t0 = performance.now()
+    const f = (now) => {
+      const k = Math.min(1, Math.max(0, now - t0) / 1100)
+      setV(Math.round(target * (1 - (1 - k) ** 4)))
+      if (k < 1) raf = requestAnimationFrame(f)
     }
-    raf = requestAnimationFrame(step)
+    raf = requestAnimationFrame(f)
     return () => cancelAnimationFrame(raf)
-  }, [target, reduced])
+  }, [target, still])
   return v
 }
 
-export default function ResultsScreen({ run, onPlay, onMenu, onOpen }) {
-  const { t, reduced, toast, modalOpen } = useApp()
+// Anlık hız: son 5 saniyede yazılan harfler. Yazacak bir şey yokken geçen süre sayılmaz.
+export function speedSeries(samples) {
+  const out = []
+  samples.forEach((s, i) => {
+    const p = samples[i - 5] || { n: 0, ms: 0 }
+    const ms = s.ms - p.ms
+    out.push({ x: s.t, y: ms > 600 ? Math.round((s.n - p.n) / 5 / (ms / 60000)) : out[i - 1]?.y || 0, marks: s.errors })
+  })
+  return out
+}
+
+export default function ResultsScreen({ run, onPlay, onMenu }) {
+  const { t, settings, calm, toast, world } = useApp()
   const r = run.result
-  const score = useCountUp(r.score, reduced)
-  const survival = r.mode === 'survival'
+  const fmt = nf(settings.lang), per = pct(settings.lang)
+  const score = useCountUp(r.score, calm)
+  const [table, setTable] = useState(false)
+  const born = useRef(performance.now())
+  const zen = r.mode === 'zen', waves = r.mode === 'survival'
+
+  const items = useMemo(() => [{ id: 'again', word: t('again') }, { id: 'menu', word: t('toMenu') }], [t])
+  const go = (id) => { if (id === 'again') { world.archer.release(2); sfx.loose(2); onPlay() } else onMenu() }
+  const typed = useTyping(items, { lang: settings.lang, onPick: go, onProgress: (k) => world.archer.setDraw(k ? 0.25 + k * 0.75 : 0) })
 
   useEffect(() => {
-    const onKey = (e) => {
-      if (modalOpen) return
-      const tag = e.target && e.target.tagName
-      // Odak bir butondaysa Enter o butonu çalıştırır; değilse yeniden oynatır
-      if (e.key === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); onPlay() }
-      if (e.key === 'Escape') { e.preventDefault(); onMenu() }
+    const on = (e) => {
+      if (performance.now() - born.current < 700) return // turun son tuşu yanlışlıkla yeniden başlatmasın
+      if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); go('again') } else if (e.key === 'Escape') { e.preventDefault(); onMenu() }
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onPlay, onMenu, modalOpen])
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }) // go her çizimde yenilenir
 
   const share = async () => {
-    const text = t('shareText', { mode: modeLabel(t, r), score: r.score, wpm: r.wpm, acc: r.acc })
+    const text = t('shareText', { mode: modeLabel(t, r), score: fmt(r.score), wpm: r.wpm, acc: fmt(r.acc) })
     const url = window.location.href.split('#')[0]
     try {
       if (navigator.share) { await navigator.share({ title: 'Word Archer', text, url }); return }
       await navigator.clipboard.writeText(`${text} ${url}`)
       toast({ icon: 'check', title: t('copied') })
     } catch (err) {
-      if (err && err.name === 'AbortError') return
-      toast({ icon: 'close', title: t('copyFailed'), kind: 'bad' })
+      if (err?.name !== 'AbortError') toast({ icon: 'close', title: t('copyFailed'), kind: 'bad' })
     }
   }
 
-  const title = run.isBest ? t('newRecord') : r.endReason === 'dead' ? t('defeated') : t('roundComplete')
+  const speed = useMemo(() => speedSeries(r.samples), [r])
+  const secs = Math.round(r.elapsed / 1000)
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
+  const missedKeys = Object.entries(r.keyStats).filter(([, q]) => q.miss > 0).sort((a, b) => b[1].miss - a[1].miss)
   const prev = run.prevBest
-  const delta = prev ? r.score - prev.score : null
-
-  const wpmPts = r.samples.map((s) => ({ x: s.t, y: s.wpm }))
-  const rawPts = r.samples.map((s) => ({ x: s.t, y: s.raw }))
-  const marks = r.samples.filter((s) => s.errors > 0).map((s) => ({ x: s.t, y: s.wpm }))
+  const versus = !r.ranked ? t('unranked') : !r.score ? '' : run.isBest ? (prev ? t('beatBy', { n: fmt(r.score - prev.score) }) : t('firstRecord')) : prev && prev.score > r.score ? t('toBest', { n: fmt(prev.score - r.score) }) : ''
+  const charms = Object.entries(r.boons)
 
   return (
-    <div className="screen results-screen">
-      <header className="results-head">
-        <div className="results-archer"><SpriteView kind="archer" scale={1.3} initial={r.endReason === 'dead' ? 'death' : 'idle'} /></div>
-        <div>
-          <h1 className={`results-title pixel ${run.isBest ? 'record' : ''} ${r.endReason === 'dead' ? 'dead' : ''}`}>{title}</h1>
-          <p className="results-sub">{modeLabel(t, r)}{!r.ranked && <span className="unranked"> · {t('unranked')}</span>}</p>
-        </div>
-      </header>
-
-      <div className="results-grid">
-        <section className="card score-card">
-          <div className="big-score pixel">{score}</div>
-          <div className="big-label">{t('score')}</div>
-          <div className="pb-line">
-            {r.ranked && (prev
-              ? <>{t('prevBest')}: <b>{prev.score}</b> <span className={delta > 0 ? 'up' : delta < 0 ? 'down' : ''}>({delta > 0 ? '+' : ''}{delta})</span></>
-              : r.score > 0 && <span className="up">{t('firstRecord')}</span>)}
-          </div>
-          <div className="stat-grid">
-            <Tile label="WPM" value={r.wpm} accent />
-            <Tile label={t('accuracy')} value={`${r.acc}%`} />
-            <Tile label={t('rawWpm')} value={r.raw} />
-            {survival ? <Tile label={t('level')} value={r.level} /> : <Tile label={t('kills')} value={r.kills} />}
-            <Tile label={t('bestCombo')} value={r.bestStreak} />
-            <Tile label={t('words')} value={<><span className="ok">{r.correctWords}</span><span className="sep">/</span><span className="bad">{r.wrongWords}</span></>} />
-          </div>
-        </section>
-
-        <section className="card chart-card">
-          <div className="card-title">
-            <span>{t('wpmOverTime')}</span>
-            <span className="legend"><i className="lg-wpm" />WPM <i className="lg-raw" />{t('raw')} <i className="lg-err" />{t('errors')}</span>
-          </div>
-          <LineChart
-            width={410} height={150}
-            series={[{ points: rawPts, color: '#b8956a', width: 1.5, dash: '4 4' }, { points: wpmPts, color: '#f0a030', area: true }]}
-            marks={marks}
-            xFmt={(v) => `${Math.round(v)}s`}
-            emptyText={t('notEnoughData')}
-          />
-          <div className="card-title small"><span>{t('missedWords')}</span></div>
-          <div className="missed">
-            {r.missed.length === 0
-              ? <span className="muted">{r.correctWords > 0 ? t('noMisses') : '—'}</span>
-              : r.missed.map((m, i) => (
-                <span key={i} className="miss-chip"><s>{m.typed}</s><Icon name="back" size={11} className="flipx" />{m.word}</span>
-              ))}
-          </div>
-        </section>
+    <Panel side="right" className="results" title={t({ dead: 'fallen', time: 'sunset' }[r.endReason] || 'finished')} sub={modeLabel(t, r)}
+      foot={<>
+        <WordButton word={t('again')} n={typed.id === 'again' ? typed.n : 0} size="l" kind="go" onClick={() => go('again')} />
+        <WordButton word={t('toMenu')} n={typed.id === 'menu' ? typed.n : 0} size="l" onClick={() => go('menu')} />
+        <IconButton icon="share" label={t('share')} onClick={share} />
+      </>}>
+      <div className={`final ${run.isBest ? 'best' : ''}`}>
+        {run.isBest && <span className="ribbon">{t('newRecord')}</span>}
+        <div className="final-score" aria-label={`${t('score')}: ${fmt(r.score)}`}>{fmt(score)}</div>
+        {versus && <p>{versus}</p>}
+        {run.online && <p className={`online ${run.online}`} role="status"><Icon name={run.online === 'sent' ? 'check' : 'globe'} size={16} />{t(`online_${run.online}`)}</p>}
       </div>
+
+      <dl className="facts">
+        <div><dt>{t('wpm')}</dt><dd>{r.wpm}</dd></div>
+        <div><dt>{t('acc')}</dt><dd>{per(r.acc)}</dd></div>
+        <div><dt>{t('bestCombo')}</dt><dd>{r.bestStreak}</dd></div>
+        <div><dt>{t(zen ? 'targets' : 'kills')}</dt><dd>{r.kills}</dd></div>
+        {waves ? <div><dt>{t('waveReached')}</dt><dd>{r.level}</dd></div> : <div><dt>{t('words')}</dt><dd>{r.correctWords}</dd></div>}
+      </dl>
 
       {run.unlocked.length > 0 && (
-        <div className="ach-row">
-          {run.unlocked.map((id) => {
-            const a = ACHIEVEMENTS.find((x) => x.id === id)
-            return <span key={id} className="ach-chip"><Icon name={a.icon} size={14} /> {t(`ach_${id}`)}</span>
-          })}
-        </div>
+        <section>
+          <h3>{t(run.unlocked.length > 1 ? 'achUnlockedMany' : 'achUnlocked')}</h3>
+          <ul className="badges fresh">
+            {run.unlocked.map((id, i) => (
+              <li key={id} className="on" style={{ '--i': i }}><span className="badge on"><Icon name={ACHIEVEMENTS.find((x) => x.id === id).icon} size={22} /></span>
+                <span><strong>{t(`ach_${id}`)}</strong><small>{t(`ach_${id}_desc`)}</small></span></li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      <div className="results-actions">
-        <Button variant="gold" size="lg" icon="restart" onClick={onPlay} kbd="Enter">{t('playAgain')}</Button>
-        <Button icon="home" onClick={onMenu} kbd="Esc">{t('mainMenu')}</Button>
-        <Button icon="share" onClick={share}>{t('share')}</Button>
-        <Button icon="trophy" onClick={() => onOpen('board')}>{t('leaderboard')}</Button>
-      </div>
-
-      {onlineEnabled && r.ranked && run.online && (
-        <div className={`online-status ${run.online}`}>
-          <Icon name="globe" size={13} /> {t(`online_${run.online}`)}
-        </div>
+      {charms.length > 0 && (
+        <section>
+          <h3>{t('charms')}</h3>
+          <ul className="charms">{charms.map(([id, lv]) => <li key={id}><Charm id={id} size={44} /><span>{t(`b_${id}`)}</span><Level n={lv} /></li>)}</ul>
+        </section>
       )}
-    </div>
+
+      <section>
+        <div className="sec-head"><h3>{t('chartTitle')}</h3>
+          {speed.some((p) => p.marks) && <span className="legend"><i style={{ background: BAD }} />{t('chartErr')}</span>}
+          {speed.length > 3 && <IconButton icon={table ? 'chart' : 'table'} size={18} label={t(table ? 'asChart' : 'asTable')} onClick={() => setTable(!table)} />}</div>
+        {speed.length <= 3 ? <p className="muted">{t('notEnough')}</p> : table ? (
+          <div className="scroll"><table><thead><tr><th>{t('time')}</th><th>{t('wpm')}</th><th>{t('chartErr')}</th></tr></thead>
+            <tbody>{speed.map((p) => <tr key={p.x}><td>{clock(p.x)}</td><td>{p.y}</td><td>{p.marks || ''}</td></tr>)}</tbody></table></div>
+        ) : (
+          <LineChart points={speed} refLine={{ y: r.wpm, label: t('chartAvg', { n: r.wpm }) }} label={t('chartTitle')}
+            xTicks={[[speed[0].x, clock(speed[0].x)], [speed[Math.floor(speed.length / 2)].x, clock(speed[Math.floor(speed.length / 2)].x)], [speed[speed.length - 1].x, clock(secs)]]}
+            tip={(p) => [`${p.y} ${t('wpm')}`, clock(p.x), p.marks ? t('chartErrs', { n: p.marks }) : null]} />
+        )}
+      </section>
+
+      {r.missed.length > 0 && (
+        <section>
+          <h3>{t('missedTitle')}</h3>
+          <ul className="missed">{r.missed.map((m, i) => <li key={i}><Missed {...m} /></li>)}</ul>
+        </section>
+      )}
+
+      <section>
+        <h3>{t('keysTitle')}</h3>
+        <p className="muted">{t(missedKeys.length ? 'keysHint' : 'keysClean')}</p>
+        {missedKeys.length > 0 && (table ? (
+          <div className="scroll"><table><thead><tr><th>{t('key')}</th><th>{t('hits')}</th><th>{t('chartErr')}</th><th>{t('errRate')}</th></tr></thead>
+            <tbody>{missedKeys.map(([k, q]) => <tr key={k}><td>{k.toLocaleUpperCase(r.lang)}</td><td>{q.n}</td><td>{q.miss}</td><td>{per(missRate(q))}</td></tr>)}</tbody></table></div>
+        ) : <KeyMap stats={r.keyStats} lang={r.lang} />)}
+      </section>
+    </Panel>
   )
 }
 
-function Tile({ label, value, accent }) {
-  return (
-    <div className={`tile ${accent ? 'accent' : ''}`}>
-      <div className="tile-label">{label}</div>
-      <div className="tile-value pixel">{value}</div>
-    </div>
-  )
+export const Level = ({ n, max = n }) => <span className="lv">{Array.from({ length: max }, (_, k) => <i key={k} className={k < n ? 'on' : ''} />)}</span>
+
+// Yanlış basılan harfi, basılması gerekenin üstünde göster
+function Missed({ word, errs }) {
+  const at = {}
+  for (const e of errs) (at[e.i] ||= []).push(e.ch)
+  return <span className="miss">{[...word].map((c, i) => (at[i] ? <ruby key={i}>{c}<rt>{at[i].slice(0, 3).join('')}</rt></ruby> : c))}</span>
 }

@@ -2,12 +2,12 @@
 
 # 🏹 Word Archer
 
-**Klavyen yayın, kelimelerin okun olsun.**
+**Her harf yayı gerer. Son harf oku bırakır.**
 
-Kelimeleri doğru ve hızlı yaz, okçun her kelimede bir ok fırlatsın.
-Goblinleri ve iskeletleri alt et, kombo yap, rekorunu kır.
+Peribacalarının arasındaki patikadan yaratıklar geliyor.
+Üstlerindeki kelimeyi yaz, okçun oku göndersin.
 
-<img src="docs/images/oynanis.gif" alt="Word Archer oynanış" width="720" />
+<img src="docs/images/oynanis.webp" alt="Word Archer oynanış: okçu kelimeler yazıldıkça Tepegöz'e ok atıyor" width="720" />
 
 <!-- Oyun yayına alındığında bu satırı aç ve adresi yaz:
 ### [▶ Hemen oyna](https://ornek-adres.com)
@@ -21,126 +21,132 @@ Goblinleri ve iskeletleri alt et, kombo yap, rekorunu kır.
 
 ## 🎯 Word Archer nedir?
 
-Word Archer, **klavye hızını eğlenceli bir şekilde geliştirmen** için tasarlanmış, piksel sanatlı küçük bir arena oyunu.
+Klavyede hızlanmanı sağlayan, 3 boyutlu bir okçuluk oyunu.
 
-Ekranın üstünde kelimeler belirir. Sen yazdıkça aşağıdaki okçu karakterin karşısındaki düşmana ok atar.
-Ne kadar hızlı ve hatasız yazarsan okların o kadar güçlü olur, düşmanlar o kadar çabuk düşer.
-
-Sıkıcı yazma alıştırmaları yerine, her kelimenin bir hamle olduğu bir oyun.
+Anadolu masallarından çıkma yaratıklar vadiden terasına doğru yürür ve her biri başının üstünde bir kelime taşır.
+Kelimeyi yazarken okçun yayı gerer, son harfte ok fırlar. Hızlı ve hatasız yazdıkça okların sertleşir, gökyüzü akşamdan geceye döner, karşına daha büyükleri çıkar.
 
 ---
 
 ## 🕹️ Nasıl oynanır?
 
-<img src="docs/images/hazir.jpg" alt="Oyuna başlarken" width="100%" />
+<img src="docs/images/dalgalar.jpg" alt="Dalgalar modu: okçu x3 komboyla ateş ediyor" width="100%" />
 
-1. **Yazmaya başla.** Süre ilk harfe bastığında başlar; acele etmene gerek yok.
-2. **Kelimeyi bitirince Boşluk'a bas.** Doğru yazdıysan okçun ateş eder, yanlışsa ok boşa gider.
-3. **Düşmanın can barını bitir.** Düşman yere serilince yerine daha güçlüsü gelir.
+1. **Bir kelime seç ve yazmaya başla.** İlk harf hedefi belirler. Süre de o harfle başlar.
+2. **Son harfle ok fırlar.** Boşluğa ya da Enter'a basman gerekmez.
+3. **Yanlış harf yazılmaz,** ama levhayı çatlatır. Aynı kelimede ikinci hata kombonu bir kademe düşürür.
+4. **Sadağın dolunca Enter'a bas:** en yakın düşmanların üstüne ok yağar.
 
-Yazarken harfler anında renklenir: **yeşil** doğru, **kırmızı** hatalı demek.
-Hatalı harflerin altı ayrıca çizilir, böylece renkleri ayırt etmekte zorlanan oyuncular da hatayı rahatça görür.
+Sıradaki harf hem kırmızıdır hem de altı çizilidir, yani renkleri ayırt etmekte zorlansan da nerede kaldığını görürsün.
+
+<img src="docs/images/ok-yagmuru.jpg" alt="Ok yağmuru düşmanların üstüne iniyor" width="100%" />
 
 ---
 
 ## 🔥 Kombo: seri yaz, güçlen
 
-<img src="docs/images/kombo.jpg" alt="Kombo x3 ve alevli ok" width="100%" />
-
-Art arda doğru yazdığın her kelime komboyu büyütür:
-
-| Art arda doğru kelime | Kombo | Ne olur? |
+| Art arda biten kelime | Kombo | Ne olur? |
 |:---:|:---:|---|
-| 5 | **x2** | Oklar iki kat hasar verir, puanın ikiye katlanır |
-| 15 | **x3** | 🔥 **Alevli oklar** devreye girer |
-| 30 | **x4** | En yüksek güç: arena senin |
-
-Tek bir hata komboyu sıfırlar, yani hız kadar **dikkat** de önemli.
+| 5 | **x2** | Oklar iki kat sert vurur, puan ikiye katlanır |
+| 15 | **x3** | Üç kat güç, müzik hızlanır |
+| 30 | **x4** | En yüksek kademe, altın oklar |
 
 ---
 
-## ⚔️ Oyun modları
+## ⚔️ Dört mod
 
-<img src="docs/images/menu.jpg" alt="Ana menü ve mod seçimi" width="100%" />
+<img src="docs/images/ana-menu.jpg" alt="Ana menü: modlar yazılarak seçiliyor" width="100%" />
+
+| Mod | Nasıl? |
+|---|---|
+| **Klasik** | 15, 30, 60 ya da 120 saniye. Saatin güneştir: ufka değince tur biter. |
+| **Dalgalar** | Üç canın var ve her dalga bir öncekinden kalabalık. Dalga bitince bir tılsım seçersin. Her beşinci dalgada Tepegöz gelir. |
+| **Günlük** | 60 saniye. O gün herkese aynı kelimeler gelir, arkadaşlarınla karşılaştır. |
+| **Talim** | Süre de düşman da yok. Yalnız hedefler. |
+
+Menüde fareye gerek yok: gitmek istediğin yerin adını yaz, açılsın.
+Günlük dışındaki modlarda **Kolay**, **Normal** ve **Zor** seçenekleri var.
+
+---
+
+## 👹 Kim kimdir?
 
 <table>
 <tr>
-<td width="25%" align="center">⏱️<br/><b>Klasik</b></td>
-<td width="25%" align="center">❤️<br/><b>Hayatta Kal</b></td>
-<td width="25%" align="center">📅<br/><b>Günlük</b></td>
-<td width="25%" align="center">♾️<br/><b>Pratik</b></td>
+<td align="center" width="20%"><img src="public/portraits/koncolos.webp" alt="Karakoncolos" width="130" /></td>
+<td align="center" width="20%"><img src="public/portraits/cin.webp" alt="Cin" width="130" /></td>
+<td align="center" width="20%"><img src="public/portraits/hortlak.webp" alt="Hortlak" width="130" /></td>
+<td align="center" width="20%"><img src="public/portraits/gulyabani.webp" alt="Gulyabani" width="130" /></td>
+<td align="center" width="20%"><img src="public/portraits/tepegoz.webp" alt="Tepegöz" width="130" /></td>
 </tr>
 <tr>
-<td valign="top">15, 30, 60 ya da 120 saniye. Süre bitmeden olabildiğince çok puan topla.</td>
-<td valign="top">3 canın var ve düşmanlar sana doğru yürüyor. Biri sana ulaşırsa bir can gider. Ne kadar dayanabilirsin?</td>
-<td valign="top">Her gün yeni bir meydan okuma. O gün <b>herkese aynı kelimeler</b> gelir; arkadaşlarınla kıyasla!</td>
-<td valign="top">Süre yok, baskı yok. Sadece rahatça pratik yap.</td>
+<td align="center"><b>Karakoncolos</b><br/>Kış gecelerinin yaramazı. Tek ok yeter.</td>
+<td align="center"><b>Cin</b><br/>Hızlıdır, kısa kelime taşır.</td>
+<td align="center"><b>Hortlak</b><br/>İki canı var. İlk okta yeni bir kelime alır.</td>
+<td align="center"><b>Gulyabani</b><br/>Yavaş ama dayanıklı.</td>
+<td align="center"><b>Tepegöz</b><br/>Vadinin devi. On canı var.</td>
 </tr>
 </table>
 
-Klasik ve Hayatta Kal modlarında **Kolay**, **Normal** ve **Zor** olmak üzere üç zorluk seviyesi var.
+<img src="docs/images/tepegoz.jpg" alt="Tepegöz alacakaranlıkta vadiden yaklaşıyor" width="100%" />
 
-<img src="docs/images/hayatta-kal.jpg" alt="Hayatta Kal modu: iskelet kaptan yaklaşıyor" width="100%" />
+---
 
-<sub>Hayatta Kal modunda düşmanlar giderek hızlanır. Her 5. düşman altın renkli bir <b>İskelet Kaptan</b>dır ve daha dayanıklıdır.</sub>
+## 🧿 Tılsımlar
+
+<img src="docs/images/tilsim.jpg" alt="Dalga sonunda üç tılsımdan biri seçiliyor" width="100%" />
+
+Dalgalar modunda her dalgadan sonra üç tılsımdan birini, yine **adını yazarak** alırsın.
+Toplam on tılsım var: patlayan *Nar*, yavaşlatan *Ayaz*, ikinci oku çıkaran *Çift*, can veren *Kalkan* ve diğerleri. Aynısını tekrar alırsan güçlenir.
 
 ---
 
 ## 🏆 Her turdan sonra
 
-<img src="docs/images/sonuc.jpg" alt="Sonuç ekranı" width="100%" />
+<img src="docs/images/tur-sonu.jpg" alt="Tur sonu ekranı: puan, hız grafiği ve nişanlar" width="100%" />
 
-Tur bitince ne kadar iyi oynadığını bir bakışta görürsün:
+- **Puanın** ve önceki rekorunla farkı
+- **Kelime/dakika** hızın ve **doğruluğun**
+- Hızının saniye saniye **grafiği**; hata yaptığın yerler işaretli
+- **Takıldığın kelimeler** ve hangi harfte takıldığın
+- En çok yanıldığın **tuşların haritası**
 
-- **Skorun** ve önceki rekorunla karşılaştırması
-- **WPM** (dakikada kelime), yani yazma hızın
-- **Doğruluk** yüzden
-- Tur boyunca hızının nasıl değiştiğini gösteren **grafik**
-- **Kaçırdığın kelimeler**; neyi yanlış yazdığını görüp bir dahakine dikkat edersin
-
-Güzel bir skor mu yaptın? **Paylaş** butonuyla sonucunu arkadaşlarına gönder.
-
----
-
-## 📈 Gelişimini takip et
+Sonucunu tek tuşla paylaşabilirsin.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/istatistik.jpg" alt="İstatistikler ve başarımlar" /></td>
-<td width="50%"><img src="docs/images/siralama.jpg" alt="Rekor tablosu" /></td>
+<td width="50%"><img src="docs/images/profil.jpg" alt="Profil: hız gelişimi ve nişanlar" /></td>
+<td width="50%"><img src="docs/images/rekorlar.jpg" alt="Sıralama tablosu" /></td>
 </tr>
 <tr>
-<td valign="top"><b>İstatistikler:</b> Kaç oyun oynadığın, en iyi hızın ve son oyunlardaki gelişimin tek ekranda.</td>
-<td valign="top"><b>Rekorlar:</b> Her mod, süre ve zorluk için ayrı rekor tablosu.</td>
+<td valign="top"><b>Profil:</b> son turlardaki gelişimin ve açılmayı bekleyen 15 nişan.</td>
+<td valign="top"><b>Sıralama:</b> her mod, süre ve zorluk için ayrı tablo.</td>
 </tr>
 </table>
-
-Açılmayı bekleyen **13 başarım** var: *İlk Kan*, *Durdurulamaz*, *Usta Okçu*, *Tam İsabet*… Hepsini toplayabilecek misin?
 
 ---
 
 ## 🌍 Türkçe ve İngilizce
 
-<img src="docs/images/ingilizce.jpg" alt="İngilizce kelimelerle oynanış" width="100%" />
+Dil değişince yalnız menüler değil, kelimeler de değişir. Her dilde **700'den fazla** kelime var ve tur ilerledikçe zorlaşırlar.
 
-Oyun iki dilde oynanır; dil değişince kelimeler de değişir.
-Her dilde **700'den fazla** kelime var. Kolaydan zora doğru ilerlerler, böylece tur ilerledikçe oyun da zorlaşır.
-
-Türkçe'de `ı, ğ, ş, ç, ö, ü` harflerinin hepsi doğru tanınır.
+Türkçede `ı, ğ, ş, ç, ö, ü` olduğu gibi yazılır. Klavyende bu harfler yoksa Ayarlar'dan **Türkçe karakter esnekliği**ni aç; o zaman `ş` yerine `s` yazabilirsin.
 
 ---
 
-## ⌨️ İşine yarayacak kısayollar
+## ⌨️ Tuşlar
 
 | Tuş | Ne yapar? |
 |---|---|
-| <kbd>Boşluk</kbd> | Kelimeyi gönderir |
-| <kbd>Esc</kbd> | Oyunu duraklatır / devam ettirir |
-| <kbd>Tab</kbd> + <kbd>Enter</kbd> | Turu hemen baştan başlatır |
-| <kbd>Enter</kbd> | Menüde ve sonuç ekranında yeni tur başlatır |
-| <kbd>Ctrl</kbd> + <kbd>⌫</kbd> | Yazdığın kelimeyi tamamen siler |
+| Harfler | Kelimeyi yazar. Menüde yazdığın yere gider |
+| <kbd>Enter</kbd> | Sadak doluysa ok yağdırır |
+| <kbd>⌫</kbd> | Yarım kelimeyi bırakır, başka hedefe geçersin |
+| <kbd>Esc</kbd> | Mola verir |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Menüde gezer |
 
-Başka bir sekmeye geçersen oyun **kendiliğinden duraklar**, geri döndüğünde kaldığın yerden devam edersin.
+Başka bir sekmeye geçersen oyun kendiliğinden durur. Telefonda ekran klavyesiyle de oynanır.
+
+**Rahat oynamak için** Ayarlar'da hareketi azaltma, büyük levhalar, kamera sarsıntısını kapatma ve görüntü kalitesi seçenekleri var.
 
 ---
 

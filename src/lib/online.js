@@ -20,7 +20,7 @@ async function request(path, body, signal) {
     body: JSON.stringify(body),
     signal,
   })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
   const text = await res.text()
   return text ? JSON.parse(text) : null
 }
@@ -33,27 +33,40 @@ export function isSubmittable(run) {
   )
 }
 
+// Tablodaki CHECK sınırları (supabase/schema.sql): bunu aşan satırı sunucu reddeder.
+const CAP = { score: 5000000, kills: 5000 }
+const OLD_CAP = { score: 200000, kills: 1000 } // 2. sürümün şeması; güncellenmemiş tablolar için
+
 export async function submitScore(run, name) {
   if (!onlineEnabled || !isSubmittable(run)) return false
-  await request('scores', {
+  const row = (cap) => ({
     name,
     mode: run.mode,
     duration: run.duration,
     difficulty: run.difficulty,
     lang: run.lang,
-    score: run.score,
+    score: Math.min(cap.score, run.score),
     wpm: run.wpm,
     accuracy: run.acc,
-    kills: run.kills,
+    kills: Math.min(cap.kills, run.kills),
     seed: run.mode === 'daily' ? run.dailyKey : null,
   })
+  try { await request('scores', row(CAP)) } catch (e) {
+    if (e.status !== 400 || (run.score <= OLD_CAP.score && run.kills <= OLD_CAP.kills)) throw e
+    await request('scores', row(OLD_CAP))
+  }
   return true
 }
+
+// Puanlama 3. sürümde değişti: bu tarihten önceki (2B) skorlar tabloda gösterilmez.
+// Yayına aldığın güne çek.
+export const SEASON = '2026-12-22T00:00:00.000Z'
 
 // period: 'all' | 'week'
 export async function fetchTop({ mode, duration, difficulty = 'normal', lang, period = 'all', dailyKey = null, limit = 20 }, signal) {
   if (!onlineEnabled) return []
-  const since = period === 'week' ? new Date(Date.now() - 7 * 864e5).toISOString() : null
+  const week = new Date(Date.now() - 7 * 864e5).toISOString()
+  const since = period === 'week' && week > SEASON ? week : SEASON
   const rows = await request('rpc/top_scores', {
     p_mode: mode,
     p_duration: mode === 'classic' ? duration : mode === 'daily' ? 60 : 0,
