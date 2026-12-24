@@ -157,6 +157,12 @@ Başka bir sekmeye geçersen oyun kendiliğinden durur. Telefonda ekran klavyesi
 Word Archer, **[Asil Türkmen](https://asilturkmen.com)** tarafından yapıldı.
 Diğer projeleri ve iletişim için: **[asilturkmen.com](https://asilturkmen.com)**
 
+<p align="center">
+  <a href="https://asilturkmen.com"><img src="docs/asilturkmen.svg" height="44" alt="asilturkmen.com"></a>
+  &nbsp;
+  <a href="https://buymeacoffee.com/turkmenasil"><img src="docs/buy-me-a-coffee.png" height="44" alt="Bana bir kahve ısmarla"></a>
+</p>
+
 **Geliştirici misin?** Kurulum, yayına alma ve kod yapısı için 👉 [Geliştirici Rehberi](docs/GELISTIRICI.md)
 
 </div>
